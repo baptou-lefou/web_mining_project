@@ -15,3 +15,13 @@ RAW_DATA_DIR = DATA_DIR / "raw_data"         # brut téléchargé (par p1_explor
 KAGGLE_DATASET = "maharshipandya/-spotify-tracks-dataset"
 
 RAW_PATH = RAW_DATA_DIR / "raw_dataset_spotify.csv"
+
+# --- Chemins : résultats -------------------------------------------------------
+# Même numérotation que les parties : results/<N>_... est produit par src/p<N>_...
+RESULTS_DIR = ROOT / "results"
+EXPLORATION_DIR = RESULTS_DIR / "1_exploration"   # sorties de p1_explore.py
+
+
+# --- Variables ------------------------------------------------------------------
+TARGET = "danceability"  # variable à prédire
+
