@@ -3,12 +3,13 @@
 Le fichier brut est téléchargé depuis Kaggle s'il est absent.
 Puis découverte des données : dimensions, types, valeurs manquantes,
 statistiques (describe), répartition des catégories (value_counts), doublons.
-Enfin diagnostic : la liste des problèmes repérés, avec une piste de nettoyage.
+Ensuite diagnostic : la liste des problèmes repérés, avec une piste de nettoyage.
+Enfin figures : les problèmes illustrés et le lien entre genre et danceability.
 
 Rien n'est modifié ici : le DataFrame est seulement lu.
 
 Sorties : data/raw_data/raw_dataset_spotify.csv (si téléchargé),
-          results/1_exploration/ (tableaux CSV, audit en CSV et en image)
+          results/1_exploration/ (tableaux CSV, audit en CSV et en image, figures/)
 """
 import shutil # Module qui permet de gérer les fichiers de l'ordi
 
@@ -20,6 +21,7 @@ from outils.display import print_part, print_section, print_table
 #Paramètres liés uniquement à la partie d'exploration
 PART_TITLE = "PARTIE 1 : EXPLORATION DES DONNÉES BRUTES"
 OUT_DIR = config.EXPLORATION_DIR
+FIG_DIR = OUT_DIR / "figures"
 
 
 # --- 1. Téléchargement des données ----------------------------------------------
@@ -184,7 +186,7 @@ def discover(df):
 
 
 # --- 3. Diagnostic --------------------------------------------------------------
-def diagnose(counts, n_rows):
+def diagnose(counts, df):
     """Tableau des problèmes comptés pendant la découverte, avec pour chacun
     une piste de nettoyage. Ce sont des constats : rien n'est modifié."""
     print_section("2. Problèmes identifiés")
@@ -202,6 +204,7 @@ def diagnose(counts, n_rows):
     ]
     audit = pd.DataFrame(rows, columns=["problème détecté", "lignes concernées", "piste de nettoyage"])
     # Part du fichier brut, placée avant la piste de nettoyage
+    n_rows = len(df)
     audit.insert(2, "% du brut", (100 * audit["lignes concernées"] / n_rows).round(2))
 
     audit.to_csv(config.AUDIT_PATH, index=False)
@@ -209,15 +212,25 @@ def diagnose(counts, n_rows):
     print("À noter aussi : la colonne 'Unnamed: 0' est un ancien index, à supprimer.")
     viz.render_table(audit, OUT_DIR, "explore_audit.png")
 
+
+# --- 4. Figures -----------------------------------------------------------------
+def make_figures(df):
+    print_section("3. Figures")
+    viz.plot_target_distribution(df, FIG_DIR)
+    viz.plot_duration_distribution(df, FIG_DIR)
+    viz.plot_genres_per_track(df, FIG_DIR)
+    viz.plot_genre_danceability(df, FIG_DIR)
+
 # Appel par un fichier extérieur
 def explore():
-    """Partie 1 : téléchargement si besoin, découverte puis diagnostic."""
+    """Partie 1 : téléchargement si besoin, découverte, diagnostic puis figures."""
     download_raw_data()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     df = pd.read_csv(config.RAW_PATH)
     counts = discover(df)
-    diagnose(counts, len(df))
+    diagnose(counts, df)
+    make_figures(df)
 
 # Appel par le fichier lui-même
 if __name__ == "__main__":
