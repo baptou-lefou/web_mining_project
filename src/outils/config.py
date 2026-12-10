@@ -21,7 +21,24 @@ RAW_PATH = RAW_DATA_DIR / "raw_dataset_spotify.csv"
 RESULTS_DIR = ROOT / "results"
 EXPLORATION_DIR = RESULTS_DIR / "1_exploration"   # sorties de p1_explore.py
 
+AUDIT_PATH = EXPLORATION_DIR / "explore_audit.csv"
+
 
 # --- Variables ------------------------------------------------------------------
 TARGET = "danceability"  # variable à prédire
+
+# Colonnes avec des variables censées être dans l'intervalle [0, 1]
+UNIT_COLUMNS = [
+    "danceability",
+    "energy",
+    "speechiness",
+    "acousticness",
+    "instrumentalness",
+    "liveness",
+    "valence",
+]
+
+# Règles pour repérer les durées anormales
+MIN_DURATION_MS = 20_000          # en dessous : jingle / extrait
+MAX_DURATION_MS = 3_600_000       # au-dessus d'1 h : podcast, bruit blanc, mix
 

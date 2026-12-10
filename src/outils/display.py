@@ -10,7 +10,7 @@ import pandas as pd
 # Sortie en UTF-8 (accents, bordures des tableaux)
 sys.stdout.reconfigure(encoding="utf-8")
 
-DEFAULT_DECIMALS = 3  # 3 décimales par défaut pour les nombres réels
+DEFAULT_DECIMALS = 2  # 2 décimales par défaut pour les nombres réels
 
 
 def print_part(title):
