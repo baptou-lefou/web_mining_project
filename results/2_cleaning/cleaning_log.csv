@@ -1,7 +1,11 @@
 étape,lignes retirées,lignes restantes,motif
 0. Fichier brut,0,114000,Point de départ
-1. Valeurs manquantes,1,113999,"Titre, artiste ou album absent"
-"2. Danceability hors [0, 1]",0,113999,Valeur impossible
-3. Durée < 20 s,6,113993,Jingles et extraits
-4. Durée > 1 h,16,113977,"Podcasts, bruit blanc, mix"
-Total,23,113977,Total retiré / table nettoyée
+1. Valeurs manquantes,1,113999,"Titre, artiste et album absent"
+"2. Danceability hors [0, 1]",0,113999," Rien effectué, test validé"
+3. Durée < 20 s,6,113993,"Jingles et extraits, pas des morceaux conventionnels"
+4. Durée > 1 h,16,113977,"Podcasts, bruit blanc, mix, pas des morceaux conventionnels"
+5. track_id en double,24257,89720,Même morceau dans plusieurs genres (Suppression aléatoire)
+6. Même titre + artiste,8534,81186,Même morceau sous un autre track_id (Conservation du 1er track_id)
+7. Artiste principal,0,81186, Conserver le 1er artiste de A;B;C
+8. Échantillon stratifié,71186,10000,Taille de travail (10 000 morceaux)
+Total,104000,10000,Total retiré / table livrée

@@ -2,12 +2,15 @@
 
 Besoins : le fichier brut data/raw_data/raw_dataset_spotify.csv, téléchargé par p1_explore.py.
 
-Applique les pistes repérées dans p1_explore.py. Chaque étape est tracée
-dans un journal : combien de lignes elle retire et combien il en reste.
+Applique les pistes repérées dans p1_explore.py, puis tire un échantillon de
+10 000 morceaux stratifié sur la danceability. Chaque étape est tracée dans un
+journal : combien de lignes elle retire et combien il en reste.
 
-Sorties : results/2_cleaning/ (journal en CSV et en image)
+Sorties : data/clean_data/clean_dataset_spotify.csv (table nettoyée),
+          results/2_cleaning/ (journal en CSV et en image)
 """
 import pandas as pd
+from sklearn.model_selection import train_test_split
 
 from outils import config, viz
 from outils.display import print_part, print_table
@@ -46,31 +49,55 @@ def clean_dataset():
     log = [["0. Fichier brut", 0, n_raw, "Point de départ"]]
 
     # 1. Valeurs manquantes
-    df = log_step(log, "1. Valeurs manquantes", df, df.dropna(),
-                  "Titre, artiste ou album absent")
+    df = log_step(log, "1. Valeurs manquantes", df, df.dropna(),"Titre, artiste et album absent")
 
     # 2. Danceability hors de [0, 1] (contrôle de sécurité)
-    df = log_step(log, "2. Danceability hors [0, 1]", df, df[df[config.TARGET].between(0, 1)],
-                  "Valeur impossible")
+    df = log_step(log, "2. Danceability hors [0, 1]", df, df[df[config.TARGET].between(0, 1)],"Rien effectué, test validé")
 
     # 3. Morceaux trop courts
-    df = log_step(log, "3. Durée < 20 s", df, df[df["duration_ms"] >= config.MIN_DURATION_MS],
-                  "Jingles et extraits")
+    df = log_step(log, "3. Durée < 20 s", df, df[df["duration_ms"] >= config.MIN_DURATION_MS],"Jingles et extraits, pas des morceaux conventionnels")
 
     # 4. Morceaux trop longs
-    df = log_step(log, "4. Durée > 1 h", df, df[df["duration_ms"] <= config.MAX_DURATION_MS],
-                  "Podcasts, bruit blanc, mix")
+    df = log_step(log, "4. Durée > 1 h", df, df[df["duration_ms"] <= config.MAX_DURATION_MS],"Podcasts, bruit blanc, mix, pas des morceaux conventionnels")
+
+    # 5. track_id en double (même morceau dans plusieurs genres) : on garde la 1re
+    # ligne après avoir tout mélanger (random_state = 42), donc un genre tiré au hasard. 
+    df = df.sample(frac=1, random_state=config.RANDOM_STATE)
+    df = log_step(log, "5. track_id en double", df, df.drop_duplicates("track_id"), "Même morceau dans plusieurs genres (Suppression aléatoire)")
+
+    # 6. Même titre + artiste sous des track_id différents.
+    title_artist = df["track_name"].str.lower() + " - " + df["artists"].str.lower()
+    df = log_step(log, "6. Même titre + artiste", df, df[~title_artist.duplicated()],"Même morceau sous un autre track_id (Conservation du 1er track_id)")
+
+    # 7. Artiste principal : le 1er de "A;B;C" (aucune ligne retirée, une colonne ajoutée)
+    df["main_artist"] = df["artists"].str.split(";").str[0]
+    log.append(["7. Artiste principal", 0, len(df), "Conserver le 1er artiste de A;B;C"])
 
     print(f"Table nettoyée : {len(df)} lignes")
 
+    # 8. Échantillon de 10 000 morceaux, stratifié sur la danceability : on coupe
+    # la danceability en 50 groupes de même taille (qcut), puis on tire la même
+    # proportion dans chaque groupe 
+    #Cela est fait pour conserver la distribution de la danceabilité
+    groups = pd.qcut(df[config.TARGET], q=config.N_BINS, labels=False, duplicates="drop")
+    # Utilisation détournée de train test, pour chercher un échantillon de 10 000
+    sample, _ = train_test_split(df, train_size=config.SAMPLE_SIZE, stratify=groups,random_state=config.RANDOM_STATE)
+    df = log_step(log, "8. Échantillon stratifié", df, sample, "Taille de travail (10 000 morceaux)")
+
     # Journal de nettoyage : une ligne par étape, puis le total
-    log.append(["Total", n_raw - len(df), len(df), "Total retiré / table nettoyée"])
+    log.append(["Total", n_raw - len(df), len(df), "Total retiré / table livrée"])
     report = pd.DataFrame(log, columns=["étape", "lignes retirées", "lignes restantes", "motif"])
 
     config.CLEANING_DIR.mkdir(parents=True, exist_ok=True)
     report.to_csv(config.CLEANING_LOG_PATH, index=False)
     print_table(report, "Journal de nettoyage")
     viz.render_table(report, config.CLEANING_DIR, "cleaning_log.png")
+
+    # Table livrée
+    config.CLEAN_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    # Remettre les index dans l'ordre + ne pas crée de nouvelle colonne pour les nouveaux index 
+    df.reset_index(drop=True).to_csv(config.CLEAN_PATH, index=False)
+    print(f"Table livrée : {len(df)} lignes -> {config.CLEAN_PATH.relative_to(config.ROOT)}")
 
 
 # Appel par le fichier lui-même

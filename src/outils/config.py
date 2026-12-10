@@ -16,6 +16,9 @@ KAGGLE_DATASET = "maharshipandya/-spotify-tracks-dataset"
 
 RAW_PATH = RAW_DATA_DIR / "raw_dataset_spotify.csv"
 
+CLEAN_DATA_DIR = DATA_DIR / "clean_data"     # table nettoyée (par p2_clean.py)
+CLEAN_PATH = CLEAN_DATA_DIR / "clean_dataset_spotify.csv"
+
 # --- Chemins : résultats -------------------------------------------------------
 # Même numérotation que les parties : results/<N>_... est produit par src/p<N>_...
 RESULTS_DIR = ROOT / "results"
@@ -64,4 +67,10 @@ UNIT_COLUMNS = [
 # Règles pour repérer les durées anormales
 MIN_DURATION_MS = 20_000          # en dessous : jingle / extrait
 MAX_DURATION_MS = 3_600_000       # au-dessus d'1 h : podcast, bruit blanc, mix
+
+
+# --- Échantillonnage ------------------------------------------------------------
+RANDOM_STATE = 42    
+SAMPLE_SIZE = 10000  # nombre de morceaux gardés
+N_BINS = 50          # nombre de groupes de danceability pour l'échantillon en pleins de parties
 
