@@ -3,7 +3,6 @@ Valeurs manquantes,1,0.0,"Supprimer la ligne (titre, artiste, album absent)"
 "Variables [0, 1] hors bornes",0,0.0,Pas concerné
 Durée < 20 s,7,0.01,"Supprimer (jingles, extraits)"
 Durée > 1 h,16,0.01,"Supprimer (podcasts, mix)"
-tempo = 0 ou time_signature = 0,163,0.14,Supprimer (danceability = 0)
 Lignes entièrement identiques,450,0.39,Garder une seule ligne
 track_id en double,24259,21.28,Garder le premier track id
 track_id présents dans plusieurs genres,40210,35.27,Genre tiré au hasard (pas le 1er par ordre alphabétique)

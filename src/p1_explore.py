@@ -131,8 +131,6 @@ def discover(df):
                "danceability = 0 ET tempo = 0"],
     )
     print_table(special, "Valeurs à 0 (ces lignes se recoupent-elles ?)")
-    counts["failed_audio"] = ((df["tempo"] == 0) | (df["time_signature"] == 0)).sum()
-    print("Lignes avec tempo = 0 ou time_signature = 0 :", counts["failed_audio"])
 
     print_section("1.9 Doublons")
     # "Unnamed: 0" est un ancien index (0, 1, 2...), différent sur chaque ligne :
@@ -195,7 +193,6 @@ def diagnose(counts, df):
         ["Variables [0, 1] hors bornes", counts["out_of_bounds"], "Pas concerné"],
         ["Durée < 20 s", counts["too_short"], "Supprimer (jingles, extraits)"],
         ["Durée > 1 h", counts["too_long"], "Supprimer (podcasts, mix)"],
-        ["tempo = 0 ou time_signature = 0", counts["failed_audio"], "Supprimer (danceability = 0)"],
         ["Lignes entièrement identiques", counts["identical_rows"], "Garder une seule ligne"],
         ["track_id en double", counts["duplicated_track_id"], "Garder le premier track id"],
         ["track_id présents dans plusieurs genres", counts["several_genres"], "Genre tiré au hasard (pas le 1er par ordre alphabétique)"],

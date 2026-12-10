@@ -1,0 +1,7 @@
+étape,lignes retirées,lignes restantes,motif
+0. Fichier brut,0,114000,Point de départ
+1. Valeurs manquantes,1,113999,"Titre, artiste ou album absent"
+"2. Danceability hors [0, 1]",0,113999,Valeur impossible
+3. Durée < 20 s,6,113993,Jingles et extraits
+4. Durée > 1 h,16,113977,"Podcasts, bruit blanc, mix"
+Total,23,113977,Total retiré / table nettoyée

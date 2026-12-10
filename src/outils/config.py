@@ -21,11 +21,34 @@ RAW_PATH = RAW_DATA_DIR / "raw_dataset_spotify.csv"
 RESULTS_DIR = ROOT / "results"
 EXPLORATION_DIR = RESULTS_DIR / "1_exploration"   # sorties de p1_explore.py
 
+CLEANING_DIR = RESULTS_DIR / "2_cleaning"         # sorties de p2_clean.py
+
 AUDIT_PATH = EXPLORATION_DIR / "explore_audit.csv"
+CLEANING_LOG_PATH = CLEANING_DIR / "cleaning_log.csv"
 
 
 # --- Variables ------------------------------------------------------------------
 TARGET = "danceability"  # variable à prédire
+
+# Colonnes gardées pour la suite : les métadonnées du morceau.
+# On garde l'identifiant, l'artiste, le titre, l'album, duration_ms, explicit,
+# track_genre et la cible danceability.
+#
+# On exclut volontairement popularity et toutes les variables audio (energy,
+# valence, loudness, tempo, acousticness, speechiness, instrumentalness,
+# liveness, key, mode, time_signature). En effet, elles sont calculées par Spotify
+# (algorithme d'analyse audio, comme la danceabilité). 
+
+KEEP_COLUMNS = [
+    "track_id",
+    "artists",
+    "track_name",
+    "album_name",
+    "duration_ms",
+    "explicit",
+    "track_genre",
+    "danceability",
+]
 
 # Colonnes avec des variables censées être dans l'intervalle [0, 1]
 UNIT_COLUMNS = [
