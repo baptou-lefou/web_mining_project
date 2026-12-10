@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+
+# Données : régénérables avec src/p1_explore.py (téléchargement) et src/p2_clean.py
+data/raw_data/
+data/clean_data/
+# Scraping : volumineux, et le cache permet de reprendre en local
+data/scraped/

@@ -1,0 +1,16 @@
+[project]
+name = "web-mining-project"
+version = "0.1.0"
+description = "Prédire la danceability de morceaux Spotify à partir de leurs métadonnées, puis mesurer ce qu'apporte l'information collectée sur le web (scraping, text mining, link analysis)."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "kagglehub>=1.0.3",
+    "matplotlib>=3.11.2",
+    "numpy>=2.4.6",
+    "pandas>=3.1.2",
+    "scikit-learn>=1.9.1",
+    "seaborn>=0.13.2",
+    "tabulate>=0.10.0",
+    "xgboost>=3.2.0",
+]
