@@ -24,9 +24,9 @@ def print_section(title):
     print(f"\n--- {title} " + "-" * max(3, 56 - len(title))) # Permet de toujours avoir la même longueur de tirets
 
 
-def format_value(v):
+def format_value(v, decimals=DEFAULT_DECIMALS):
     """Met une valeur en forme : séparateur de milliers pour les entiers,
-    3 décimales pour les réels, "NaN" pour une valeur manquante."""
+    `decimals` décimales pour les réels, "NaN" pour une valeur manquante."""
     if isinstance(v, (bool, np.bool_)): # Si la variable à une valeur booléene python ou numpy, ca renvoie un string pour l'affichage
         return str(v)
     if isinstance(v, (int, np.integer)): # Si la variable est à une valeure entier, ca sépare les milliers 
@@ -36,12 +36,13 @@ def format_value(v):
             return "NaN"
         if v.is_integer() and abs(v) >= 1000:
             return f"{int(v):,}".replace(",", " ")  # 114000.0 -> "114 000"
-        return f"{v:,.{DEFAULT_DECIMALS}f}".replace(",", " ")  # 228029.153114 -> "228 029.153"
+        return f"{v:,.{decimals}f}".replace(",", " ")  # 228029.153114 -> "228 029.153"
     return str(v)
 
 
-def print_table(data, title):
-    """Affiche un DataFrame (ou une Series) sous forme de tableau encadré."""
+def print_table(data, title, decimals=DEFAULT_DECIMALS):
+    """Affiche un DataFrame (ou une Series) sous forme de tableau encadré.
+    decimals : nombre de décimales des réels (ex. 4 pour comparer des RMSE)."""
     if isinstance(data, pd.Series): # Permet de convertir une série en dataframe
         df = data.to_frame()
     else:
@@ -52,7 +53,7 @@ def print_table(data, title):
 
     for col in df.columns:
         # Chaque cellule est convertie en texte, avec le bon format
-        text[col] = [format_value(v) for v in df[col]]
+        text[col] = [format_value(v, decimals) for v in df[col]]
 
         # Nombres alignés à droite, texte à gauche
         if pd.api.types.is_numeric_dtype(df[col]):

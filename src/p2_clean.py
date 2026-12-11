@@ -67,22 +67,26 @@ def clean_dataset():
 
     # 6. Même titre + artiste sous des track_id différents.
     title_artist = df["track_name"].str.lower() + " - " + df["artists"].str.lower()
-    df = log_step(log, "6. Même titre + artiste", df, df[~title_artist.duplicated()],"Même morceau sous un autre track_id (Conservation du 1er track_id)")
+    df = log_step(log, "6. Même titre + artiste", df, df[~title_artist.duplicated()],"Même morceau sous d'autres track_id (Conservation du 1er)")
 
     # 7. Artiste principal : le 1er de "A;B;C" (aucune ligne retirée, une colonne ajoutée)
     df["main_artist"] = df["artists"].str.split(";").str[0]
     log.append(["7. Artiste principal", 0, len(df), "Conserver le 1er artiste de A;B;C"])
 
+    # 8. explicit en nombre : True / False -> 1 / 0 (aucune ligne retirée), pour les modèles
+    df["explicit"] = df["explicit"].astype(int)
+    log.append(["8. explicit en 1 / 0", 0, len(df), "True / False -> 1 / 0, lisible par les modèles"])
+
     print(f"Table nettoyée : {len(df)} lignes")
 
-    # 8. Échantillon de 10 000 morceaux, stratifié sur la danceability : on coupe
+    # 9. Échantillon de 10 000 morceaux, stratifié sur la danceability : on coupe
     # la danceability en 50 groupes de même taille (qcut), puis on tire la même
     # proportion dans chaque groupe 
     #Cela est fait pour conserver la distribution de la danceabilité
     groups = pd.qcut(df[config.TARGET], q=config.N_BINS, labels=False, duplicates="drop")
     # Utilisation détournée de train test, pour chercher un échantillon de 10 000
     sample, _ = train_test_split(df, train_size=config.SAMPLE_SIZE, stratify=groups,random_state=config.RANDOM_STATE)
-    df = log_step(log, "8. Échantillon stratifié", df, sample, "Taille de travail (10 000 morceaux)")
+    df = log_step(log, "9. Échantillon stratifié", df, sample, "Taille de travail (10 000 morceaux)")
 
     # Journal de nettoyage : une ligne par étape, puis le total
     log.append(["Total", n_raw - len(df), len(df), "Total retiré / table livrée"])

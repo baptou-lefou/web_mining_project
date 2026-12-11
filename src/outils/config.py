@@ -1,8 +1,8 @@
-"""Configuration commune à toutes les parties (chemins, constantes).
+"""Configuration commune à toutes les parties (chemins, constantes, protocole).
 
 Ce fichier n'est pas exécuté : il est importé (`from outils import config`) par
 chaque partie. Le centraliser garantit que toutes les parties utilisent
-exactement les mêmes chemins.
+exactement les mêmes chemins, la même graine et le même protocole d'évaluation.
 """
 from pathlib import Path
 
@@ -74,3 +74,20 @@ RANDOM_STATE = 42
 SAMPLE_SIZE = 10000  # nombre de morceaux gardés
 N_BINS = 50          # nombre de groupes de danceability pour l'échantillon en pleins de parties
 
+
+# --- Protocole d'évaluation (le même pour toutes les expériences) ---------------
+TEST_SIZE = 0.2   # 20 % des morceaux gardés pour le test final, jamais utilisés pour choisir le modèle
+CV_FOLDS = 5      # validation croisée en 5 plis sur le train : réglage et choix du modèle
+
+
+# --- Jeux de variables donnés aux modèles (une entrée = une expérience) ----------
+#   - numeric : colonnes numériques, données telles quelles
+#   - categorical : colonnes catégorielles, encodées en one-hot
+
+FEATURE_SETS = {
+    # Baseline : seulement les métadonnées du morceau
+    "baseline": {
+        "numeric": ["duration_ms", "explicit"],
+        "categorical": ["track_genre"],
+    },
+}
