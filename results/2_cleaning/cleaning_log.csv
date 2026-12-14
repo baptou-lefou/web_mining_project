@@ -4,9 +4,11 @@
 "2. Danceability hors [0, 1]",0,113999,"Rien effectué, test validé"
 3. Durée < 20 s,6,113993,"Jingles et extraits, pas des morceaux conventionnels"
 4. Durée > 1 h,16,113977,"Podcasts, bruit blanc, mix, pas des morceaux conventionnels"
-5. track_id en double,24257,89720,Même morceau dans plusieurs genres (Suppression aléatoire)
-6. Même titre + artiste,8534,81186,Même morceau sous d'autres track_id (Conservation du 1er)
-7. Artiste principal,0,81186,Conserver le 1er artiste de A;B;C
-8. explicit en 1 / 0,0,81186,"True / False -> 1 / 0, lisible par les modèles"
-9. Échantillon stratifié,71186,10000,Taille de travail (10 000 morceaux)
+5. Genres non anglophones,34171,79806,"Morceau présent dans un genre d'une autre langue (k-pop, spanish...)"
+6. track_id en double,14754,65052,Même morceau dans plusieurs genres (Suppression aléatoire)
+7. Même titre + artiste,6520,58532,Même morceau sous d'autres track_id (Conservation du 1er)
+8. Titre non anglais,17392,41140,Langue du titre + album devinée par lingua
+9. Artiste principal,0,41140,Conserver le 1er artiste de A;B;C
+10. explicit en 1 / 0,0,41140,"True / False -> 1 / 0, lisible par les modèles"
+11. Échantillon stratifié,31140,10000,Taille de travail (10 000 morceaux)
 Total,104000,10000,Total retiré / table livrée
