@@ -104,3 +104,37 @@ def plot_genre_danceability(df, out_dir):
     ax.set_xlabel("danceability médiane")
     ax.legend()
     _save(fig, out_dir, "genre_danceability.png")
+
+
+# --- Figures des expériences ---------------------------------------------------
+def plot_model_comparison(summary, out_dir):
+    """RMSE de chaque modèle : moyenne en CV et sur le test."""
+    data = summary.set_index("model") #Prends la colonne des noms de modèle comme index
+    fig, ax = plt.subplots(figsize=(8, 4))
+    data[["cv_rmse_mean", "test_rmse"]].plot.barh(
+        ax=ax, color=[BLUE, GREY])
+    ax.invert_yaxis()  # meilleur modèle en haut
+    ax.set_title("Comparaison des modèles")
+    ax.set_ylabel("")  # pas de titre "model" ajouté par pandas
+    ax.set_xlabel("RMSE")
+    ax.legend(["RMSE en CV", "RMSE sur le test"])
+    _save(fig, out_dir, "model_comparison.png")
+
+
+def plot_best_model_diagnostics(predictions, best_name, out_dir):
+    """Meilleur modèle sur le test : prédit contre réel, puis distribution des erreurs."""
+    y_true = predictions["y_true"]
+    y_pred = predictions[best_name]
+    errors = y_true - y_pred
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.5))
+
+    ax1.scatter(y_true, y_pred, s=5, alpha=0.3, color=BLUE)
+    ax1.plot([0, 1], [0, 1], color=RED, ls="--")  # prédiction parfaite
+    ax1.set(title=f"{best_name} : prédit contre réel",
+            xlabel="danceability réelle", ylabel="danceability prédite")
+
+    ax2.hist(errors, bins=40, color=BLUE)
+    ax2.axvline(0, color=RED, ls="--")  # erreur nulle
+    ax2.set(title=f"Erreurs (écart-type = {errors.std():.3f})",
+            xlabel="erreur", ylabel="nombre de morceaux")
+    _save(fig, out_dir, "best_model_diagnostics.png")

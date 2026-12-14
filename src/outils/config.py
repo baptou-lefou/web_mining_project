@@ -26,6 +26,9 @@ EXPLORATION_DIR = RESULTS_DIR / "1_exploration"   # sorties de p1_explore.py
 
 CLEANING_DIR = RESULTS_DIR / "2_cleaning"         # sorties de p2_clean.py
 
+EXPERIMENTS_DIR = RESULTS_DIR / "3_experiments"   # sorties de p3_experiments.py (un sous-dossier par expérience)
+EXPERIMENTS_TABLE_PATH = EXPERIMENTS_DIR / "experiments_table.csv"  # Toutes les expériences et une ligne par expérience
+
 AUDIT_PATH = EXPLORATION_DIR / "explore_audit.csv"
 CLEANING_LOG_PATH = CLEANING_DIR / "cleaning_log.csv"
 

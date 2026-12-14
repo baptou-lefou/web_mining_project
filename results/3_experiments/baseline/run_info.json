@@ -1,0 +1,27 @@
+{
+  "experiment": "baseline",
+  "date": "2026-12-14 10:54",
+  "numeric": [
+    "duration_ms",
+    "explicit"
+  ],
+  "categorical": [
+    "track_genre"
+  ],
+  "models": [
+    "XGBoost",
+    "Random Forest",
+    "Dummy (moyenne)"
+  ],
+  "random_state": 42,
+  "test_size": 0.2,
+  "cv_folds": 5,
+  "n_test": 2000,
+  "selected_on": "cv_rmse_mean",
+  "best_model": "XGBoost",
+  "best_params": {
+    "model__learning_rate": 0.1,
+    "model__max_depth": 3,
+    "model__n_estimators": 400
+  }
+}
