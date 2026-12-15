@@ -81,7 +81,7 @@ N_BINS = 50          # nombre de groupes de danceability pour stratifier le spli
 TEST_SIZE = 0.2   # 20 % des morceaux gardés pour le test final, jamais utilisés pour choisir le modèle
 CV_FOLDS = 5      # validation croisée en 5 plis sur le train : réglage et choix du modèle
 GROUP_COLUMN = "main_artist"  # split groupé : tous les morceaux d'un artiste vont du même côté (train ou test, et même pli)
-N_ITER = 30       # combinaisons d'hyperparamètres tirées au hasard par modèle (RandomizedSearchCV)
+N_ITER = 15       # combinaisons d'hyperparamètres tirées au hasard par modèle (RandomizedSearchCV)
 
 
 # --- Jeux de variables donnés aux modèles (une entrée = une expérience) ----------

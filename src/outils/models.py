@@ -50,10 +50,10 @@ def random_forest(numeric, categorical):
     model = RandomForestRegressor(random_state=config.RANDOM_STATE, n_jobs=1) #n_jobs = 1, utilise 1 seul processeur pour les calculs 
     pipeline = Pipeline([("pre", make_preprocessing(numeric, categorical)), ("model", model)])
     grid = {
-        "model__n_estimators": randint(200, 601), #Nombre d'arbres de décision construits (200 à 600)
-        "model__max_depth": [None, 10, 20, 30], #Profondeur maximale d'un arbre (None = sans limite)
+        "model__n_estimators": randint(100, 301), #Nombre d'arbres de décision construits (100 à 300 : au-delà, gain minime pour beaucoup de calcul)
+        "model__max_depth": [10, 20, 30], #Profondeur maximale d'un arbre (pas de None : des arbres sans limite coûtent cher en calcul)
         "model__min_samples_leaf": randint(1, 31), #Nombre d'observations dans une feuille terminale (PEtite valeur, arbre plus complexe, grande limite l'overfitting ) (1 à 30)
-        "model__max_features": uniform(0.2, 0.8), #Proportion de variables explicatives considérées (0,2 à 1,0)
+        "model__max_features": uniform(0.2, 0.4), #Proportion de variables explicatives considérées (0,2 à 0,6)
     }
     return pipeline, grid
 
