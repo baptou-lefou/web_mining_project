@@ -4,7 +4,8 @@ Besoins : la table nettoyée data/clean_data/clean_dataset_spotify.csv, produite
 
 Protocole, le même pour toutes les expériences :
   - partition train / test (80 % / 20 %) fixée par la graine, stratifiée sur la danceability ;
-  - sur le train, validation croisée en 5 plis pour régler les hyperparamètres de chaque modèle ;
+  - sur le train, validation croisée en 5 plis pour régler les hyperparamètres de chaque modèle,
+    par recherche aléatoire (N_ITER combinaisons tirées dans les plages de outils/models.py) ;
   - le meilleur modèle est choisi sur la RMSE moyenne en CV, jamais sur le test ;
   - le test ne sert qu'à mesurer l'erreur finale (RMSE, MAE, R²).
 
@@ -25,7 +26,7 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
-from sklearn.model_selection import GridSearchCV, KFold, train_test_split
+from sklearn.model_selection import KFold, RandomizedSearchCV, train_test_split
 
 from outils import config, viz
 from outils.display import print_part, print_section, print_table
@@ -79,9 +80,11 @@ def evaluate_models(df, numeric, categorical, models):
 
         pipeline, grid = models[model_name]
 
-        # Essaie chaque combinaison de la grille en CV, puis réentraîne la meilleure sur tout le train
+        # Tire N_ITER combinaisons au hasard dans les plages, les évalue en CV, puis réentraîne
+        # la meilleure sur tout le train. random_state : mêmes tirages à chaque relance.
         # Il maximise l'opposé de la RMSE (donc minimise la RMSE) et n_jobs=-1 signifie que tous les coeurs du pc sont utilisés
-        search = GridSearchCV(pipeline, param_grid=grid, cv=cross_validation, scoring="neg_root_mean_squared_error", n_jobs=-1)
+        search = RandomizedSearchCV(pipeline, param_distributions=grid, n_iter=config.N_ITER, cv=cross_validation,
+                                    scoring="neg_root_mean_squared_error", random_state=config.RANDOM_STATE, n_jobs=-1)
         search.fit(X_train, y_train) #LAnce l'entrainement du modèle
 
         # RMSE des 5 plis pour la meilleure combinaison (scikit-learn les donne en négatif)
@@ -104,7 +107,8 @@ def evaluate_models(df, numeric, categorical, models):
             "test_rmse": root_mean_squared_error(y_test, y_pred),
             "test_mae": mean_absolute_error(y_test, y_pred),
             "test_r2": r2_score(y_test, y_pred),
-            "best_params": search.best_params_,
+            # .item() : nombres numpy -> nombres Python (sinon le JSON ne peut pas les écrire)
+            "best_params": {key: (value.item() if hasattr(value, "item") else value) for key, value in search.best_params_.items()},
         })
 
         predictions[model_name] = y_pred
@@ -154,6 +158,7 @@ def save_experiment(name, feature_set, summary, predictions):
         "random_state": config.RANDOM_STATE,
         "test_size": config.TEST_SIZE,
         "cv_folds": config.CV_FOLDS,
+        "n_iter": config.N_ITER,
         "n_test": len(predictions),
         "selected_on": "cv_rmse_mean",
         "best_model": best["model"],

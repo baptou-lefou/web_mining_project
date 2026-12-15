@@ -1,2 +1,2 @@
 experiment,date,n_features,best_model,cv_rmse_mean,cv_rmse_std,test_rmse,test_r2
-baseline,2026-12-14 14:11,3,XGBoost,0.1322,0.0013,0.1322,0.4848
+baseline,2026-12-15 18:28,3,XGBoost,0.1318,0.0027,0.1312,0.4546

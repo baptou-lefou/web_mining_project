@@ -1,4 +1,4 @@
-"""Modèles comparés, chacun avec sa grille d'hyperparamètres.
+"""Modèles comparés, chacun avec ses plages d'hyperparamètres.
 
 Utilisé par p3_experiments.py.
 
@@ -7,7 +7,16 @@ Modèles : Dummy (moyenne), Random Forest, XGBoost.
 Les modèles reçoivent exactement les mêmes variables : les catégorielles sont
 encodées en one-hot (une colonne 0/1 par modalité), les numériques passent
 telles quelles.
+
+Les hyperparamètres sont réglés par recherche aléatoire (RandomizedSearchCV dans
+p3_experiments.py) : chaque plage est une distribution dans laquelle on tire
+N_ITER combinaisons (voir config.py).
+  randint(a, b)    : entier entre a et b - 1
+  uniform(a, b)    : réel entre a et a + b
+  loguniform(a, b) : réel entre a et b, en échelle log (autant de petites valeurs que de grandes)
+  une liste        : une valeur de la liste, tirée au hasard
 """
+from scipy.stats import loguniform, randint, uniform
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyRegressor
 from sklearn.ensemble import RandomForestRegressor
@@ -28,7 +37,7 @@ def make_preprocessing(numeric, categorical):
     ])
 
 
-# --- Un modèle = une fonction qui renvoie (pipeline, grille d'hyperparamètres) --
+# --- Un modèle = une fonction qui renvoie (pipeline, plages d'hyperparamètres) --
 # Le pipeline met le même prétraitement devant chaque modèle.
 def dummy(numeric, categorical):
     """Référence naïve : Prédit toujours la moyenne du train """
@@ -41,10 +50,11 @@ def random_forest(numeric, categorical):
     model = RandomForestRegressor(random_state=config.RANDOM_STATE, n_jobs=1) #n_jobs = 1, utilise 1 seul processeur pour les calculs 
     pipeline = Pipeline([("pre", make_preprocessing(numeric, categorical)), ("model", model)])
     grid = {
-        "model__n_estimators": [300], #Nombre d'arbres de décision construits
-        "model__min_samples_leaf": [5, 20], #Nombre d'observations dans une feuille terminale (PEtite valeur, arbre plus complexe, grande limite l'overfitting )
-        "model__max_features": [0.5, 1.0], #Proportion de variables explicatives considérées 
-    } #Teste 2 possibilités pour les 2 derniers hyperparamètres
+        "model__n_estimators": randint(200, 601), #Nombre d'arbres de décision construits (200 à 600)
+        "model__max_depth": [None, 10, 20, 30], #Profondeur maximale d'un arbre (None = sans limite)
+        "model__min_samples_leaf": randint(1, 31), #Nombre d'observations dans une feuille terminale (PEtite valeur, arbre plus complexe, grande limite l'overfitting ) (1 à 30)
+        "model__max_features": uniform(0.2, 0.8), #Proportion de variables explicatives considérées (0,2 à 1,0)
+    }
     return pipeline, grid
 
 
@@ -53,8 +63,10 @@ def xgboost(numeric, categorical):
     model = XGBRegressor(tree_method="hist", random_state=config.RANDOM_STATE, n_jobs=1)
     pipeline = Pipeline([("pre", make_preprocessing(numeric, categorical)), ("model", model)])
     grid = {
-        "model__n_estimators": [200, 400], #Nombre d'arbres de décision construits
-        "model__learning_rate": [0.05, 0.1], #Taux d'apprentissage 
-        "model__max_depth": [3, 6], #PRofondeur maximale des arbres
+        "model__n_estimators": randint(100, 801), #Nombre d'arbres de décision construits (100 à 800)
+        "model__learning_rate": loguniform(0.01, 0.3), #Taux d'apprentissage (0,01 à 0,3, échelle log)
+        "model__max_depth": randint(2, 9), #PRofondeur maximale des arbres (2 à 8)
+        "model__min_child_weight": randint(1, 11), #Poids minimal d'une feuille : évite les feuilles construites sur trop peu de morceaux (1 à 10)
+        "model__subsample": uniform(0.6, 0.4), #Part des morceaux tirée pour construire chaque arbre, limite l'overfitting (0,6 à 1,0)
     }
     return pipeline, grid

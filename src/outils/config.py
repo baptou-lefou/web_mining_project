@@ -71,17 +71,6 @@ UNIT_COLUMNS = [
 MIN_DURATION_MS = 20_000          # en dessous : jingle / extrait
 MAX_DURATION_MS = 3_600_000       # au-dessus d'1 h : podcast, bruit blanc, mix
 
-# Genres non anglophones, retirés au nettoyage pour ne garder que de la musique
-# en anglais (plus simple pour le text mining).
-# Genres dont le nom désigne une langue, un pays ou un style régional :
-NON_ENGLISH_GENRES = [
-    "cantopop", "mandopop", "j-pop", "j-rock", "j-idol", "j-dance", "anime",
-    "k-pop", "malay", "iranian", "indian", "pop-film", "turkish",
-    "french", "german", "swedish", "spanish",
-    "brazil", "mpb", "forro", "pagode", "samba", "sertanejo",
-    "salsa", "tango", "latin", "latino", "reggaeton", 
-]
-
 
 # --- Échantillonnage ------------------------------------------------------------
 RANDOM_STATE = 42    
@@ -92,6 +81,7 @@ N_BINS = 50          # nombre de groupes de danceability pour l'échantillon en 
 # --- Protocole d'évaluation (le même pour toutes les expériences) ---------------
 TEST_SIZE = 0.2   # 20 % des morceaux gardés pour le test final, jamais utilisés pour choisir le modèle
 CV_FOLDS = 5      # validation croisée en 5 plis sur le train : réglage et choix du modèle
+N_ITER = 30       # combinaisons d'hyperparamètres tirées au hasard par modèle (RandomizedSearchCV)
 
 
 # --- Jeux de variables donnés aux modèles (une entrée = une expérience) ----------
