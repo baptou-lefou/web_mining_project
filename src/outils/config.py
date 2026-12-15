@@ -72,15 +72,15 @@ MIN_DURATION_MS = 20_000          # en dessous : jingle / extrait
 MAX_DURATION_MS = 3_600_000       # au-dessus d'1 h : podcast, bruit blanc, mix
 
 
-# --- Échantillonnage ------------------------------------------------------------
+# --- Hasard et stratification ----------------------------------------------------
 RANDOM_STATE = 42    
-SAMPLE_SIZE = 10000  # nombre de morceaux gardés
-N_BINS = 50          # nombre de groupes de danceability pour l'échantillon en pleins de parties
+N_BINS = 50          # nombre de groupes de danceability pour stratifier le split train/test (p3)
 
 
 # --- Protocole d'évaluation (le même pour toutes les expériences) ---------------
 TEST_SIZE = 0.2   # 20 % des morceaux gardés pour le test final, jamais utilisés pour choisir le modèle
 CV_FOLDS = 5      # validation croisée en 5 plis sur le train : réglage et choix du modèle
+GROUP_COLUMN = "main_artist"  # split groupé : tous les morceaux d'un artiste vont du même côté (train ou test, et même pli)
 N_ITER = 30       # combinaisons d'hyperparamètres tirées au hasard par modèle (RandomizedSearchCV)
 
 

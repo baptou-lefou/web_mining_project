@@ -2,15 +2,14 @@
 
 Besoins : le fichier brut data/raw_data/raw_dataset_spotify.csv, téléchargé par p1_explore.py.
 
-Applique les pistes repérées dans p1_explore.py, puis tire un échantillon de
-10 000 morceaux stratifié sur la danceability. Chaque étape est tracée dans un
-journal : combien de lignes elle retire et combien il en reste.
+Applique les pistes repérées dans p1_explore.py et garde tous les morceaux
+restants. Chaque étape est tracée dans un journal : combien de lignes elle
+retire et combien il en reste.
 
 Sorties : data/clean_data/clean_dataset_spotify.csv (table nettoyée),
           results/2_cleaning/ (journal en CSV et en image)
 """
 import pandas as pd
-from sklearn.model_selection import train_test_split
 
 from outils import config, viz
 from outils.display import print_part, print_table
@@ -77,16 +76,6 @@ def clean_dataset():
     df["explicit"] = df["explicit"].astype(int)
     log.append(["8. explicit en 1 / 0", 0, len(df), "True / False -> 1 / 0, lisible par les modèles"])
 
-    print(f"Table nettoyée : {len(df)} lignes")
-
-    # 9. Échantillon de 10 000 morceaux, stratifié sur la danceability : on coupe
-    # la danceability en 50 groupes de même taille (qcut), puis on tire la même
-    # proportion dans chaque groupe 
-    #Cela est fait pour conserver la distribution de la danceabilité
-    groups = pd.qcut(df[config.TARGET], q=config.N_BINS, labels=False, duplicates="drop")
-    # Utilisation détournée de train test, pour chercher un échantillon de 10 000
-    sample, _ = train_test_split(df, train_size=config.SAMPLE_SIZE, stratify=groups,random_state=config.RANDOM_STATE)
-    df = log_step(log, "9. Échantillon stratifié", df, sample, "Taille de travail (10 000 morceaux)")
 
     # Journal de nettoyage : une ligne par étape, puis le total
     log.append(["Total", n_raw - len(df), len(df), "Total retiré / table livrée"])

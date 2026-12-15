@@ -3,9 +3,11 @@
 Besoins : la table nettoyée data/clean_data/clean_dataset_spotify.csv, produite par p2_clean.py.
 
 Protocole, le même pour toutes les expériences :
-  - partition train / test (80 % / 20 %) fixée par la graine, stratifiée sur la danceability ;
-  - sur le train, validation croisée en 5 plis pour régler les hyperparamètres de chaque modèle,
-    par recherche aléatoire (N_ITER combinaisons tirées dans les plages de outils/models.py) ;
+  - partition train / test (80 % / 20 %) fixée par la graine, groupée par artiste (un artiste
+    est soit dans le train, soit dans le test) et stratifiée sur la danceability ;
+  - sur le train, validation croisée en 5 plis, groupée par artiste elle aussi, pour régler les
+    hyperparamètres de chaque modèle par recherche aléatoire (N_ITER combinaisons tirées dans
+    les plages de outils/models.py) ;
   - le meilleur modèle est choisi sur la RMSE moyenne en CV, jamais sur le test ;
   - le test ne sert qu'à mesurer l'erreur finale (RMSE, MAE, R²).
 
@@ -26,7 +28,7 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
-from sklearn.model_selection import KFold, RandomizedSearchCV, train_test_split
+from sklearn.model_selection import GroupKFold, RandomizedSearchCV, StratifiedGroupKFold
 
 from outils import config, viz
 from outils.display import print_part, print_section, print_table
@@ -49,12 +51,21 @@ def load_dataset():
 
 def make_split(df, features):
     """Partition train/test identique pour toutes les expériences (graine fixe),
-    stratifiée sur 50 groupes de danceability."""
-    # Le split est stratifié pour que le test soit représentatif
-    # (test avec la même répartition de danceability que le train)
-    groups = pd.qcut(df[config.TARGET], q=config.N_BINS, labels=False, duplicates="drop")
+    groupée par artiste et stratifiée sur 50 groupes de danceability.
+    Renvoie X_train, X_test, y_train, y_test et les artistes du train (pour la CV)."""
+    # Groupée : tous les morceaux d'un artiste vont du même côté. Le test ne contient
+    # donc que des artistes jamais vus à l'entraînement : le modèle ne peut pas
+    # "reconnaître" un artiste et redonner sa danceability habituelle.
+    artists = df[config.GROUP_COLUMN]
+    # Stratifiée : le test garde la même répartition de danceability que le train
+    bins = pd.qcut(df[config.TARGET], q=config.N_BINS, labels=False, duplicates="drop")
 
-    return train_test_split(df[features], df[config.TARGET], test_size=config.TEST_SIZE, stratify=groups, random_state=config.RANDOM_STATE)
+    # On découpe en 5 parts (1 / TEST_SIZE) d'artistes différents et on garde la 1re comme test
+    splitter = StratifiedGroupKFold(n_splits=round(1 / config.TEST_SIZE), shuffle=True, random_state=config.RANDOM_STATE)
+    train_idx, test_idx = next(splitter.split(df, bins, groups=artists))
+    train, test = df.iloc[train_idx], df.iloc[test_idx]
+
+    return train[features], test[features], train[config.TARGET], test[config.TARGET], train[config.GROUP_COLUMN]
 
 
 # --- Évaluation ----------------------------------------------------------------
@@ -64,12 +75,14 @@ def evaluate_models(df, numeric, categorical, models):
       - summary : une ligne par modèle, triée du meilleur au moins bon (RMSE en CV)
       - predictions : une ligne par morceau du test (track_id, vraie valeur, une colonne par modèle)"""
     features = categorical + numeric #Ensemble des features
-    X_train, X_test, y_train, y_test = make_split(df, features)
+    X_train, X_test, y_train, y_test, artists_train = make_split(df, features)
     print(f"Train : {len(X_train)} morceaux, test : {len(X_test)} morceaux")
+    print(f"Artistes : {artists_train.nunique()} dans le train, {df.loc[X_test.index, config.GROUP_COLUMN].nunique()} dans le test, aucun en commun")
     print(f"Variables : {features}")
 
-    # Les mêmes 5 plis pour tous les modèles (shuffle pour mélanger les lignes avant le découpage)
-    cross_validation = KFold(n_splits=config.CV_FOLDS, shuffle=True, random_state=config.RANDOM_STATE)
+    # Les mêmes 5 plis pour tous les modèles, groupés par artiste comme le test
+    # (shuffle pour mélanger les artistes avant le découpage)
+    cross_validation = GroupKFold(n_splits=config.CV_FOLDS, shuffle=True, random_state=config.RANDOM_STATE)
 
     rows = [] #Pour contenir les résultats globaux du modèle
     predictions = pd.DataFrame({"track_id": df.loc[X_test.index, "track_id"], "y_true": y_test}) 
@@ -85,7 +98,7 @@ def evaluate_models(df, numeric, categorical, models):
         # Il maximise l'opposé de la RMSE (donc minimise la RMSE) et n_jobs=-1 signifie que tous les coeurs du pc sont utilisés
         search = RandomizedSearchCV(pipeline, param_distributions=grid, n_iter=config.N_ITER, cv=cross_validation,
                                     scoring="neg_root_mean_squared_error", random_state=config.RANDOM_STATE, n_jobs=-1)
-        search.fit(X_train, y_train) #LAnce l'entrainement du modèle
+        search.fit(X_train, y_train, groups=artists_train) #LAnce l'entrainement du modèle (groups : plis par artiste)
 
         # RMSE des 5 plis pour la meilleure combinaison (scikit-learn les donne en négatif)
         best = search.best_index_
@@ -158,6 +171,7 @@ def save_experiment(name, feature_set, summary, predictions):
         "random_state": config.RANDOM_STATE,
         "test_size": config.TEST_SIZE,
         "cv_folds": config.CV_FOLDS,
+        "group_column": config.GROUP_COLUMN,
         "n_iter": config.N_ITER,
         "n_test": len(predictions),
         "selected_on": "cv_rmse_mean",
