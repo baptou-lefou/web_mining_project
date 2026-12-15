@@ -1,6 +1,6 @@
 """Partie 3 : expériences (comparaison de modèles sur un jeu de variables).
 
-Besoins : la table nettoyée data/clean_data/clean_dataset_spotify.csv, produite par p2_clean.py.
+Besoins : la table nettoyée data/2_clean_data/clean_dataset_spotify.csv, produite par p2_clean.py.
 
 Protocole, le même pour toutes les expériences :
   - partition train / test (80 % / 20 %) fixée par la graine, groupée par artiste (un artiste

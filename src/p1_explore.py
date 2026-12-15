@@ -8,7 +8,7 @@ Enfin figures : les problèmes illustrés et le lien entre genre et danceability
 
 Rien n'est modifié ici : le DataFrame est seulement lu.
 
-Sorties : data/raw_data/raw_dataset_spotify.csv (si téléchargé),
+Sorties : data/1_raw_data/raw_dataset_spotify.csv (si téléchargé),
           results/1_exploration/ (tableaux CSV, audit en CSV et en image, figures/)
 """
 import shutil # Module qui permet de gérer les fichiers de l'ordi
@@ -39,8 +39,8 @@ def download_raw_data():
     csv_path = kagglehub.dataset_download(config.KAGGLE_DATASET, path="dataset.csv")
 
 
-    config.RAW_DATA_DIR.mkdir(parents=True, exist_ok=True) # Crée le dossier /data/raw_data/ si il n'extiste pas et /data si il n'existe pas
-    shutil.copy(csv_path, config.RAW_PATH) # Copie le fichier CSV dans le dossier /data/raw_data/
+    config.RAW_DATA_DIR.mkdir(parents=True, exist_ok=True) # Crée le dossier /data/1_raw_data/ si il n'extiste pas et /data si il n'existe pas
+    shutil.copy(csv_path, config.RAW_PATH) # Copie le fichier CSV dans le dossier /data/1_raw_data/
     print(f"Dataset sauvegardé dans : {config.RAW_PATH.relative_to(config.ROOT)}")
 
 

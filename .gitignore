@@ -4,6 +4,9 @@ __pycache__/
 .ipynb_checkpoints/
 
 # Données 
-data/raw_data/
-data/clean_data/
-data/scraped/
+data/1_raw_data/
+data/2_clean_data/
+data/3_scraped_data/
+
+# Clés d'API (jamais sur GitHub)
+api_keys.txt

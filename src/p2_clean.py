@@ -1,12 +1,12 @@
 """Partie 2 : nettoyage du dataset brut.
 
-Besoins : le fichier brut data/raw_data/raw_dataset_spotify.csv, téléchargé par p1_explore.py.
+Besoins : le fichier brut data/1_raw_data/raw_dataset_spotify.csv, téléchargé par p1_explore.py.
 
 Applique les pistes repérées dans p1_explore.py et garde tous les morceaux
 restants. Chaque étape est tracée dans un journal : combien de lignes elle
 retire et combien il en reste.
 
-Sorties : data/clean_data/clean_dataset_spotify.csv (table nettoyée),
+Sorties : data/2_clean_data/clean_dataset_spotify.csv (table nettoyée),
           results/2_cleaning/ (journal en CSV et en image)
 """
 import pandas as pd

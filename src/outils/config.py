@@ -11,13 +11,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]  # src/outils/config.py -> racine du projet
 DATA_DIR = ROOT / "data"
 
-RAW_DATA_DIR = DATA_DIR / "raw_data"         # brut téléchargé (par p1_explore.py)
+RAW_DATA_DIR = DATA_DIR / "1_raw_data"       # brut téléchargé (par p1_explore.py)
 KAGGLE_DATASET = "maharshipandya/-spotify-tracks-dataset"
 
 RAW_PATH = RAW_DATA_DIR / "raw_dataset_spotify.csv"
 
-CLEAN_DATA_DIR = DATA_DIR / "clean_data"     # table nettoyée (par p2_clean.py)
+CLEAN_DATA_DIR = DATA_DIR / "2_clean_data"   # table nettoyée (par p2_clean.py)
 CLEAN_PATH = CLEAN_DATA_DIR / "clean_dataset_spotify.csv"
+
+# --- Chemins : scraping ------------------------------------------------------------
+# Clés et contact des API : fichier à la racine, jamais commité (voir .gitignore)
+API_KEYS_PATH = ROOT / "api_keys.txt"
+SCRAPED_DIR = DATA_DIR / "3_scraped_data"    # un sous-dossier par source
+
+# LRCLIB (paroles, par src/scrapping/lrclib/lrclib_lyrics.py)
+LRCLIB_DIR = SCRAPED_DIR / "lrclib"
+LRCLIB_LYRICS_PATH = LRCLIB_DIR / "lyrics_lrclib.parquet"  # une ligne par morceau traité, relu à la relance pour reprendre
+LRCLIB_API = "https://lrclib.net/api"
 
 # --- Chemins : résultats -------------------------------------------------------
 # Même numérotation que les parties : results/<N>_... est produit par src/p<N>_...
