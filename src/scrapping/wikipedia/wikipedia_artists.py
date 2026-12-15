@@ -26,18 +26,22 @@ CLEAN_PATH = ROOT / 'data/2_clean_data/clean_dataset_spotify.csv'
 OUT = ROOT / 'data/3_scraped_data/wikipedia'
 BASE = 'https://en.wikipedia.org'
 BOT = 'WebMiningStudentBot'
-HEADERS = {'User-Agent': BOT + '/1.0 (https://github.com/baptou-lefou/web_mining_project)'}
+HEADERS = {'User-Agent': BOT + '/2.0 (https://github.com/baptou-lefou/web_mining_project)'}
 DELAY = 2.0
 
 # Exceptions identifiées manuellement : ne pas inventer d'autres correspondances.
 OVERRIDES = {'Pritam': 'Pritam_Chakraborty'}
+# Pistes de recherche : le filtre d'identité reste actif.
+TITLE_HINTS = {'Scooter': 'Scooter_(band)',
+               'Charlie Brown Jr.': 'Charlie_Brown_Jr._(band)',
+               'A.R. Rahman': 'A._R._Rahman'}
 RELATIONS = {'members', 'current members', 'past members', 'associated acts',
              'spinoffs', 'spinoff of', 'former members', 'member of', 'formerly of'}
 MUSIC = re.compile(r'\b(?:singers?|musicians?|composers?|rappers?|bands?|songwriters?|'
                    r'pianists?|guitarists?|drummers?|vocalists?|orchestras?|choirs?|'
                    r'music(?:al)? (?:groups?|duos?|ensembles?|artists?|producers?|directors?)|'
                    r'record producers?|disc jockeys?|djs?|duos?|quartets?|trios?|'
-                   r'conductors?|instrumentalists?|violinists?|recording artists?)\b', re.I)
+                   r'conductors?|instrumentalists?|violinists?|recording artists?|idol groups?|girl groups?|boy bands?|vocal groups?)\b', re.I)
 BAD_TITLE = re.compile(r'\bdiscograph(?:y|ies)\b|\(.*\b(?:film|tv series|television series|'
                        r'album|song|soundtrack|disambiguation|episode|video game)\b.*\)$|'
                        r'^(?:list of|index of)\b', re.I)
@@ -57,6 +61,17 @@ def normalize(text):
     text = unicodedata.normalize('NFKD', text.casefold())
     text = ''.join(c for c in text if not unicodedata.combining(c))
     return ' '.join(text.replace('_', ' ').split())
+
+
+def normalize_name(text):
+    # Ignore la ponctuation des initiales et les espaces, conserve les chiffres.
+    return re.sub(r'[.\s]+', '', normalize(text))
+
+
+def start_year(value):
+    # Une décennie n'est pas une année exacte : 1940s–1964 -> valeur manquante.
+    year = re.match(r'^\s*(\d{4})(?![\w])', value or '')
+    return int(year.group(1)) if year else None
 
 
 def article_url(title):
@@ -144,19 +159,24 @@ def parse_page(response):
     fields, links = {}, []
     if infobox:
         for row in infobox.select('tr'):
+            if row.find_parent('table') is not infobox:
+                continue
             label = row.find('th', recursive=False)
             value = row.find('td', recursive=False)
             if not label or not value:
                 continue
             key = normalize(label.get_text(' ', strip=True))
-            fields[key] = value.get_text(' ', strip=True)
+            # Ne pas écraser la première rubrique par une seconde (ex. YouTube).
+            fields.setdefault(key, value.get_text(' ', strip=True))
             if key in RELATIONS:
                 for a in value.select('a[href]'):
                     if a.get('href', '').startswith('#'):
                         continue
                     target_url = wiki_link(response.url, a['href'])
                     target = a.get_text(' ', strip=True)
-                    if target and target_url and target_url != wiki_link(BASE, response.url):
+                    if (target and target_url and target_url != wiki_link(BASE, response.url)
+                            and not BAD_TITLE.search(unquote(urlsplit(target_url).path[6:]).replace('_', ' '))
+                            and normalize(target) not in {'list', 'see list', 'full list'}):
                         item = {'target': target, 'relation': key, 'target_url': target_url,
                                 'target_verified': False}
                         if item not in links:
@@ -186,16 +206,17 @@ def match(artist, page):
         return False
     # Retirer seulement un qualificatif musical final, jamais un numéro (III, Jr...).
     base_title = re.sub(r'\s*\((?:musician|singer|band|rapper|composer|dj|group|duo|pianist|guitarist|record producer)\)$', '', title, flags=re.I)
-    name = normalize(artist)
-    exact = (name == normalize(base_title) or name in page['aliases']
-             or (artist in OVERRIDES and normalize(OVERRIDES[artist]) == normalize(base_title)))
+    name = normalize_name(artist)
+    exact = (name == normalize_name(base_title)
+             or name in {normalize_name(a) for a in page['aliases']}
+             or (artist in OVERRIDES and normalize_name(OVERRIDES[artist]) == normalize_name(base_title)))
     return bool(exact and page['lead'] and MUSIC.search(page['lead'][:900]))
 
 
 def find_artist(client, artist):
     """URL directe, exception vérifiée, puis quelques liens d'homonymie."""
-    first = article_url(OVERRIDES.get(artist, artist))
-    pending = [(first, 'manual_override' if artist in OVERRIDES else 'direct')]
+    first = article_url(OVERRIDES.get(artist, TITLE_HINTS.get(artist, artist)))
+    pending = [(first, 'manual_override' if artist in OVERRIDES else ('title_hint' if artist in TITLE_HINTS else 'direct'))]
     seen, titles = set(), []
     accepted = []
     while pending and len(seen) < 3:
@@ -209,7 +230,7 @@ def find_artist(client, artist):
         page = parse_page(response)
         titles.append(page['title'])
         if match(artist, page):
-            if method in ('direct', 'manual_override'):
+            if method in ('direct', 'manual_override', 'title_hint'):
                 return page, method, titles
             accepted.append((page, method))
         elif method == 'direct':
@@ -237,8 +258,7 @@ def collect_artist(client, artist, count):
                infobox_json=json.dumps(page['fields'], ensure_ascii=False))
     for column, keys in FIELDS.items():
         row[column] = next((page['fields'][k] for k in keys if k in page['fields']), None)
-    year = re.search(r'\b\d{4}\b', row['years_active'] or '')
-    row['start_year'] = int(year.group()) if year else None
+    row['start_year'] = start_year(row['years_active'])
     links = [dict(link, source=artist, source_url=page['url']) for link in page['links']]
     return row, links
 
@@ -272,6 +292,10 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--limit', type=int, default=50, help='Nombre total d’artistes visés, par fréquence décroissante')
     group.add_argument('--all', action='store_true', help='Traiter toute la liste')
+    group.add_argument('--random-sample', type=int, help='Échantillon aléatoire reproductible (graine 42)')
+    refresh = parser.add_mutually_exclusive_group()
+    refresh.add_argument('--refresh', action='store_true', help='Retraiter les artistes sélectionnés')
+    refresh.add_argument('--retry-unmatched', action='store_true', help='Retenter les artistes non identifiés')
     args = parser.parse_args()
     if args.limit < 1:
         parser.error('--limit doit être positif')
@@ -279,21 +303,31 @@ def main():
     counts = tracks['main_artist'].value_counts()
     # Tri stable pour retrouver le même échantillon à chaque relance.
     counts = counts.sort_index().sort_values(ascending=False, kind='stable')
-    selected = counts if args.all else counts.head(args.limit)
+    if args.random_sample is not None:
+        if not 1 <= args.random_sample <= len(counts):
+            parser.error('--random-sample hors limites')
+        selected = counts.sample(n=args.random_sample, random_state=42)
+    else:
+        selected = counts if args.all else counts.head(args.limit)
     OUT.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(OUT / 'checkpoint.sqlite3')
     try:
         db.execute('CREATE TABLE IF NOT EXISTS artists (name TEXT PRIMARY KEY, record TEXT, edges TEXT)')
-        done = {r[0] for r in db.execute('SELECT name FROM artists')}
-        todo = [(a, n) for a, n in selected.items() if a not in done]
+        done = {name: json.loads(record)['status'] for name, record in
+                db.execute('SELECT name, record FROM artists')}
+        todo = [(a, n) for a, n in selected.items()
+                if args.refresh or a not in done or
+                (args.retry_unmatched and done[a] == 'unmatched')]
         if todo:
             client = WikiClient()
-            for artist, count in tqdm(todo, desc='Wikipédia', unit='artiste'):
+            for i, (artist, count) in enumerate(tqdm(todo, desc='Wikipédia', unit='artiste'), 1):
                 row, links = collect_artist(client, artist, count)
                 with db:
-                    db.execute('INSERT INTO artists VALUES (?, ?, ?)',
+                    db.execute('INSERT OR REPLACE INTO artists VALUES (?, ?, ?)',
                                (artist, json.dumps(row, ensure_ascii=False), json.dumps(links, ensure_ascii=False)))
                 tqdm.write(f"{artist}: {row['status']} | {row['page_title'] or '-'} | {row['n_links'] or 0} liens")
+                if i % 100 == 0:
+                    export(db)
         else:
             print('Tous les artistes sélectionnés sont déjà traités.')
     except KeyboardInterrupt:
