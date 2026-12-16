@@ -1,0 +1,4 @@
+# Modèle de api_keys.txt : copier ce fichier en api_keys.txt (à la racine) et remplir les valeurs.
+# api_keys.txt n'est jamais commité (voir .gitignore) ; ce modèle ne contient aucune valeur.
+LRCLIB_APP_ID=
+LRCLIB_CONTACT=
