@@ -16,7 +16,8 @@ La variable cible est `danceability`. Les autres variables audio calculées par 
 | 2. Nettoyage | Supprimer les observations manquantes, les durées aberrantes et les doublons ; identifier l'artiste principal. | Réalisé |
 | 3. Baseline | Entraîner des modèles à partir de la durée, du genre Spotify et du caractère explicite du morceau. | Réalisé |
 | 4. Scraping Wikipédia | Collecter les caractéristiques, introductions biographiques et liens musicaux des artistes. | Collecte réalisée |
-| 5. Audit Wikipédia | Mesurer la couverture, les données manquantes et la cohérence des fichiers. | Réalisé localement |
+| 5. Audit Wikipédia | Mesurer la couverture, les données manquantes et la cohérence des fichiers. | Réalisé |
+| 5b. Métadonnées Wikipédia | Préparer les variables et comparer XGBoost à la baseline. | Script prêt ; contrôle et entraînement à exécuter |
 | 6. Text Mining | Transformer les textes collectés en variables explicatives ; exploiter les paroles LRCLIB selon leur disponibilité. | À intégrer et évaluer |
 | 7. Link Analysis | Construire les graphes de relations et calculer des indicateurs de réseau. | À réaliser |
 | 8. Évaluation | Comparer les modèles enrichis à la baseline selon le même protocole. | À réaliser |
@@ -81,6 +82,19 @@ Le Link Analysis vise à distinguer les liens Wikipédia (membres, affiliations,
 
 Expériences proposées : baseline seule, baseline + métadonnées Wikipédia, baseline + texte, baseline + réseau, puis combinaison des enrichissements. Les expériences devront conserver la même population de test et la même séparation groupée ; les données manquantes seront gérées explicitement. Les transformations apprises (vocabulaire, imputations, etc.) seront ajustées uniquement sur le train de chaque pli. Le périmètre de construction du graphe devra être explicité pour éviter de confondre une évaluation inductive avec une évaluation transductive.
 
+### Première expérience : métadonnées Wikipédia (`wikipedia_metadata`)
+
+Le script `src/p3_wikipedia.py` prépare 32 variables supplémentaires : 17 indicateurs de familles musicales, 8 indicateurs d'instruments, l'année de début, un indicateur de correspondance et 5 indicateurs de disponibilité des rubriques. Les mots-clés sont définis à l'avance, sans apprentissage sur le test. Les indicateurs ne sont pas une classification exhaustive des genres ni des instruments : 0 signifie « mot-clé non détecté », et une rubrique inconnue reste manquante (NaN). L'origine, les labels et les professions ne sont représentés à ce stade que par leur disponibilité, pour éviter des milliers de catégories hétérogènes.
+
+La jointure gauche sur `main_artist` conserve toutes les chansons et leur ordre. Le script contrôle les clés, les effectifs par artiste et les identifiants ainsi que les valeurs cibles du test enregistré dans la baseline. Les noms, URL, nombre de morceaux et statistiques de la cible ne sont pas des variables explicatives. XGBoost gère les valeurs numériques manquantes et réutilise le pipeline, les hyperparamètres candidats et le protocole de validation croisée de Baptiste. Le genre Spotify est encodé dans le pipeline de chaque pli. Le test doit rester réservé à l'évaluation finale ; la sélection des enrichissements doit se faire selon la RMSE en validation croisée.
+
+```bash
+uv run python src/p3_wikipedia.py --check-only
+uv run python src/p3_wikipedia.py
+```
+
+La première commande génère `results/4_wikipedia_audit/feature_preparation.json` sans entraîner de modèle. La deuxième entraîne et évalue XGBoost et enregistre ses résultats dans `results/3_experiments/wikipedia_metadata/` ainsi que dans la table commune des expériences. Elle ne modifie pas les résultats de la baseline. Le gain de performance reste à mesurer. La couverture Wikipédia peut elle-même constituer un signal ; une expérience supplémentaire avec les seuls indicateurs de disponibilité permettra de distinguer ce signal de l'apport du contenu musical.
+
 ## 7. Reproduire le projet
 
 Depuis la racine du dépôt, avec Git et `uv` installés :
@@ -109,6 +123,7 @@ src/
   p1_explore.py
   p2_clean.py
   p3_experiments.py
+  p3_wikipedia.py               # première expérience enrichie
   outils/                       # configuration, modèles et fonctions communes
   scrapping/
     lrclib/                     # collecte des paroles
