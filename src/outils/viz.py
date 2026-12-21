@@ -155,3 +155,38 @@ def plot_lyrics_correlations(summary, out_dir):
     ax.set_title("Métriques des paroles : corrélation de Spearman avec la danceability")
     ax.set_xlabel("corrélation de Spearman")
     _save(fig, out_dir, "lyrics_correlations.png")
+
+
+def plot_words_per_document(n_words, out_dir):
+    """Histogramme du nombre de mots par document (paroles d'un morceau chanté).
+    Axe des mots en échelle log : de quelques mots à plusieurs milliers."""
+    bins = np.logspace(0, np.log10(n_words.max()), 60)  # 60 classes régulières en échelle log
+    fig, ax = plt.subplots(figsize=(8, 4))
+    ax.hist(n_words, bins=bins, color=BLUE)
+    ax.set_xscale("log")
+    ax.axvline(n_words.median(), color="black", ls=":", label=f"médiane = {n_words.median():.0f} mots")
+    ax.set_title(f"Nombre de mots par document ({len(n_words):,} morceaux chantés)".replace(",", " "))
+    ax.set_xlabel("nombre de mots (échelle log)")
+    ax.set_ylabel("nombre de morceaux")
+    ax.legend()
+    _save(fig, out_dir, "words_per_document.png")
+
+
+def plot_document_frequency(doc_freq, n_docs, min_df, max_df, out_dir):
+    """Histogramme de la fréquence documentaire des termes (nombre de documents qui
+    contiennent chaque terme), avec les deux seuils du filtre. Axes en échelle log :
+    beaucoup de termes très rares, quelques termes présents presque partout."""
+    bins = np.logspace(0, np.log10(doc_freq.max()), 60)
+    fig, ax = plt.subplots(figsize=(8, 4))
+    ax.hist(doc_freq, bins=bins, color=BLUE)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.axvline(min_df, color=RED, ls="--", label=f"min_df = {min_df} documents")
+    ax.axvline(max_df * n_docs, color=RED, ls=":", label=f"max_df = {max_df:.0%} des documents")
+    n_text = f"{n_docs:,}".replace(",", " ")  # séparateur de milliers : une espace
+    ax.set_title(f"Fréquence documentaire des termes (train : {n_text} documents)")
+    ax.set_xlabel("nombre de documents qui contiennent le terme (échelle log)")
+    ax.set_ylabel("nombre de termes (échelle log)")
+    ax.legend()
+    _save(fig, out_dir, "document_frequency.png")
+

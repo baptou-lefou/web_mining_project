@@ -57,6 +57,7 @@ LRCLIB_ENDPOINTS_PATH = SCRAPING_DIR / "lrclib_endpoints.md"  # idem pour LRCLIB
 # README.md (même dossier, écrit à la main) : documentation de la partie (collectes, appels, fichiers, fonctions)
 
 LYRICS_DIR = RESULTS_DIR / "4_lyrics"           # sorties de p4_lyrics_features.py (journal, corrélations)
+TEXT_MINING_DIR = RESULTS_DIR / "4_text_mining" # sorties de p4_lyrics_text_mining.py (journaux, figures)
 
 AUDIT_PATH = EXPLORATION_DIR / "explore_audit.csv"
 CLEANING_LOG_PATH = CLEANING_DIR / "cleaning_log.csv"
