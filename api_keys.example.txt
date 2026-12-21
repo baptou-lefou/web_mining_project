@@ -2,3 +2,5 @@
 # api_keys.txt n'est jamais commité (voir .gitignore) ; ce modèle ne contient aucune valeur.
 LRCLIB_APP_ID=
 LRCLIB_CONTACT=
+# Jeton gratuit : https://listenbrainz.org/settings/
+LISTENBRAINZ_TOKEN=
