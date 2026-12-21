@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "kagglehub>=1.0.3",
+    "lingua-language-detector>=2.1.1",
     "matplotlib>=3.11.2",
     "numpy>=2.4.6",
     "pandas>=3.1.2",
@@ -16,5 +17,6 @@ dependencies = [
     "seaborn>=0.13.2",
     "tabulate>=0.10.0",
     "tqdm>=4.70.1",
+    "vadersentiment>=3.3.2",
     "xgboost>=3.2.0",
 ]

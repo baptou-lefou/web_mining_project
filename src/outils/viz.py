@@ -138,3 +138,20 @@ def plot_best_model_diagnostics(predictions, best_name, out_dir):
     ax2.set(title=f"Erreurs (écart-type = {errors.std():.3f})",
             xlabel="erreur", ylabel="nombre de morceaux")
     _save(fig, out_dir, "best_model_diagnostics.png")
+
+
+# --- Figures des paroles (partie 4) ---------------------------------------------
+def plot_lyrics_correlations(summary, out_dir):
+    """Corrélation de Spearman de chaque métrique des paroles avec la danceability
+    (bleu : positive, rouge : négative), la plus forte en haut."""
+    names = summary["métrique"]
+    values = summary["Spearman avec la danceability"]
+    colors = [BLUE if value > 0 else RED for value in values]
+
+    fig, ax = plt.subplots(figsize=(8, 5))
+    ax.barh(names, values, color=colors)
+    ax.axvline(0, color="black", lw=0.8)
+    ax.invert_yaxis()  # la plus forte en haut
+    ax.set_title("Métriques des paroles : corrélation de Spearman avec la danceability")
+    ax.set_xlabel("corrélation de Spearman")
+    _save(fig, out_dir, "lyrics_correlations.png")

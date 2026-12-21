@@ -1,0 +1,8 @@
+étape,lignes retirées,lignes restantes,motif
+0. Fichier LRCLIB,0,81186,Point de départ (un morceau de la table nettoyée par ligne)
+1. Morceau non trouvé,19266,61920,"Aucun résultat LRCLIB (ni /get, ni /search)"
+"2. Trouvé, sans paroles",20,61900,"Ni paroles, ni marqué instrumental"
+3. Nettoyage du texte,0,61900,"Balises [...], apostrophes, espaces et lignes vides en trop"
+4. Paroles vides après nettoyage,2,61898,Plus aucun texte après le nettoyage
+5. Langue non anglaise,25940,35958,Confiance anglais < 0.5 (instrumentaux gardés)
+Total,45228,35958,Total retiré / table livrée

@@ -29,6 +29,18 @@ LRCLIB_DIR = SCRAPED_DIR / "lrclib"
 LRCLIB_LYRICS_PATH = LRCLIB_DIR / "lyrics_lrclib.parquet"  # une ligne par morceau traité, relu à la relance pour reprendre
 LRCLIB_API = "https://lrclib.net/api"
 
+# ListenBrainz (MBID, métadonnées MusicBrainz, popularité, relations entre artistes,
+# par src/scrapping/listenbrainz/listenbrainz_metadata.py)
+LISTENBRAINZ_DIR = SCRAPED_DIR / "listenbrainz"
+LISTENBRAINZ_API = "https://api.listenbrainz.org/1"
+LISTENBRAINZ_LABS_API = "https://labs.api.listenbrainz.org"  # API expérimentale (artistes similaires)
+MUSICBRAINZ_API = "https://musicbrainz.org/ws/2"  # recherche d'artiste par nom (1 requête / s)
+
+# --- Chemins : variables tirées des données collectées ----------------------------
+FEATURES_DIR = DATA_DIR / "4_features_data"   # une table de variables par source (par p4_...)
+LYRICS_CLEAN_PATH = FEATURES_DIR / "lyrics_clean.parquet"   # paroles LRCLIB nettoyées, en anglais (+ instrumentaux)
+LYRICS_FEATURES_PATH = FEATURES_DIR / "lyrics_features.csv"  # track_id + métriques des paroles
+
 # --- Chemins : résultats -------------------------------------------------------
 # Même numérotation que les parties : results/<N>_... est produit par src/p<N>_...
 RESULTS_DIR = ROOT / "results"
@@ -40,7 +52,12 @@ EXPERIMENTS_DIR = RESULTS_DIR / "3_experiments"   # sorties de p3_experiments.py
 EXPERIMENTS_TABLE_PATH = EXPERIMENTS_DIR / "experiments_table.csv"  # Toutes les expériences et une ligne par expérience
 
 SCRAPING_DIR = RESULTS_DIR / "4_scrapping"      # documentation des API (scripts de src/scrapping/)
+LISTENBRAINZ_ENDPOINTS_PATH = SCRAPING_DIR / "listenbrainz_endpoints.md"  # ce que renvoie chaque endpoint public testé
 LRCLIB_ENDPOINTS_PATH = SCRAPING_DIR / "lrclib_endpoints.md"  # idem pour LRCLIB
+# README.md (même dossier, écrit à la main) : documentation de la partie (collectes, appels, fichiers, fonctions)
+
+LYRICS_DIR = RESULTS_DIR / "4_lyrics"           # sorties de p4_lyrics_features.py (journal, corrélations)
+
 AUDIT_PATH = EXPLORATION_DIR / "explore_audit.csv"
 CLEANING_LOG_PATH = CLEANING_DIR / "cleaning_log.csv"
 
