@@ -52,7 +52,7 @@ Le bloc `if __name__ == "__main__":` affiche le grand en-tête « PARTIE 1 » pu
 2. Sinon, `kagglehub.dataset_download(config.KAGGLE_DATASET, path="dataset.csv")` télécharge **seulement** le fichier `dataset.csv` dans le cache de kagglehub (dans le dossier utilisateur) et renvoie son chemin.
 3. `shutil.copy` le copie dans `data/1_raw_data/`, créé au besoin.
 
-`kagglehub` n'est importé qu'à ce moment-là : inutile de le charger si le fichier est déjà présent. `data/` est ignoré par Git : chacun télécharge son propre exemplaire.
+`kagglehub` n'est importé qu'à ce moment-là : inutile de le charger si le fichier est déjà présent. Le CSV brut est partagé sur Git : le téléchargement ne sert que s'il manque.
 
 ### `discover(df)`
 

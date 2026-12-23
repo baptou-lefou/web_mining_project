@@ -1,0 +1,74 @@
+\section{Choix du jeu de données}
+\label{sec:donnees}
+
+\subsection{Présentation}
+
+Pour la réalisation de ce travail, nous nous sommes basés sur le dataset : \emph{Spotify Tracks Dataset}, publié sur Kaggle \parencite{kaggle}.
+Le fichier brut compte \num{114000} lignes et 21 colonnes, réparties en 114 genres musicaux.
+Il répond aux trois conditions fixées pour le projet :
+\begin{itemize}
+  \item \textbf{Tâche supervisée} : la \dance{} est une variable numérique explicite, de moyenne \num{0.567} et d'écart-type \num{0.174}.
+  \item \textbf{Entité identifiable en ligne} : le couple formé par l'artiste et le titre permet de retrouver chaque morceau sur le web.
+  \item \textbf{Volume raisonnable} : il reste assez de morceaux après la collecte pour une évaluation crédible, et chaque source se collecte en moins d'une journée.
+\end{itemize}
+
+L'exploration a montré que la \dance{} dépend fortement du genre.
+Sa médiane avoisine \num{0.8} pour \emph{kids} ou \emph{chicago-house}, mais reste sous \num{0.3} pour \emph{grindcore} ou \emph{black-metal}.
+Une baseline qui connaît le genre sera donc difficile à battre.
+
+\subsection{Sélection des variables}
+
+Nous avons gardé les métadonnées du morceau : identifiant, titre, artistes, album, durée, mention \emph{explicit} et genre.
+La popularité et les onze variables audio (\emph{energy}, \emph{valence}, \emph{tempo}, etc.) ont été écartées.
+Comme la \dance{}, ces variables audio sont calculées par Spotify à partir du signal sonore ; les conserver reviendrait à prédire un résultat de cette analyse à l'aide de ses autres résultats.
+La popularité est, elle aussi, un indicateur produit par la plateforme.
+
+\subsection{Nettoyage}
+
+L'exploration du fichier brut a révélé les défauts du tableau~\ref{tab:problemes}, illustrés à l'annexe~\ref{ann:exploration}.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Problèmes détectés dans le fichier brut (une ligne peut en cumuler plusieurs)}
+  \label{tab:problemes}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Problème & Lignes concernées & Part du fichier \\
+    \midrule
+    Valeurs manquantes & 1 & < 0,01\,\% \\
+    Durée inférieure à 20 s & 7 & 0,01\,\% \\
+    Durée supérieure à 1 h & 16 & 0,01\,\% \\
+    Lignes entièrement identiques & 450 & 0,39\,\% \\
+    Identifiants en double & \num{24259} & 21,28\,\% \\
+    Identifiants présents dans plusieurs genres & \num{40210} & 35,27\,\% \\
+    Même titre et mêmes artistes, identifiants différents & \num{8534} & 7,49\,\% \\
+    Plusieurs artistes crédités & \num{30075} & 26,38\,\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Ils ont été traités dans l'ordre suivant (tableau~\ref{tab:nettoyage}) :
+\begin{itemize}
+  \item \textbf{Lignes inutilisables} : nous retirons la seule ligne sans titre ni artiste, les extraits de moins de 20 secondes et les enregistrements de plus d'une heure (podcasts, bruits blancs, mix).
+  \item \textbf{Morceaux répétés d'un genre à l'autre} : un morceau classé dans plusieurs genres apparaît une fois par genre. Le fichier étant trié par genre, garder la première ligne aurait favorisé le début de l'alphabet. Nous mélangeons donc les lignes, avec une graine fixe, avant d'en garder une par morceau.
+  \item \textbf{Rééditions} : un même titre peut exister sous plusieurs identifiants (single, album, compilation). Nous comparons le titre et les artistes en minuscules et gardons la première occurrence.
+  \item \textbf{Artiste principal} : nous isolons le premier artiste crédité, qui sert ensuite de clé de recherche sur le web et de critère de regroupement dans la partition.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Étapes du nettoyage}
+  \label{tab:nettoyage}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Étape & Lignes retirées & Lignes restantes \\
+    \midrule
+    Fichier brut & -- & \num{114000} \\
+    Valeurs manquantes & 1 & \num{113999} \\
+    Durée inférieure à 20 s & 6 & \num{113993} \\
+    Durée supérieure à 1 h & 16 & \num{113977} \\
+    Identifiants en double & \num{24257} & \num{89720} \\
+    Même titre et mêmes artistes & \num{8534} & \num{81186} \\
+    \bottomrule
+  \end{tabular}
+\end{table}

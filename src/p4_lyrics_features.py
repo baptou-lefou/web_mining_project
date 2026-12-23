@@ -154,7 +154,7 @@ def clean_lyrics():
     print_table(report, "Journal de nettoyage des paroles")
     viz.render_table(report, config.LYRICS_DIR, "lyrics_cleaning_log.png")
 
-    # Table livrée : les paroles restent dans data/ (ignoré par Git)
+    # Table livrée : les paroles restent dans data/
     keep = ["track_id", "duration_s", "is_instrumental", "has_synced", "lyrics_clean",
             "syncedLyrics", "language", "english_confidence"]
     config.FEATURES_DIR.mkdir(parents=True, exist_ok=True)

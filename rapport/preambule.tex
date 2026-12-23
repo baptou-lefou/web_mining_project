@@ -1,0 +1,82 @@
+% --- Langue, police et mise en page ---
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{newtxtext}                 % police de type Times
+\usepackage[scaled=0.92]{helvet}       % sans-serif de la page de garde
+\usepackage[french]{babel}
+\usepackage{csquotes}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{microtype}
+\usepackage{setspace}
+\setstretch{1.08}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt plus 1pt}
+
+% --- Mathématiques et nombres ---
+\usepackage{amsmath}
+\usepackage{newtxmath}
+\usepackage{siunitx}                   % \num{81186} -> 81 186 ; \num{0.1352} -> 0,1352
+\sisetup{output-decimal-marker={,},group-separator={\,},group-minimum-digits=4,
+  group-digits=integer,reset-text-series=false,text-series-to-math=true}
+
+% --- Tableaux et figures ---
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,array}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usepackage[most]{tcolorbox}
+\usepackage{enumitem}
+\captionsetup{font=small,labelfont=bf,labelsep=endash,skip=5pt}
+\frenchsetup{SmallCapsFigTabCaptions=false,StandardLists=true}
+\AtBeginDocument{\renewcommand{\tablename}{Tableau}}
+\setlist[itemize]{label=\textemdash,leftmargin=1.8em,itemsep=3pt,topsep=2pt,parsep=0pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% Les figures sont lues directement dans results/ : relancer un script met le rapport à jour.
+% Si results/ est réorganisé, seuls ces chemins sont à modifier.
+\graphicspath{{figures/}
+  {../results/1_exploration/figures/}
+  {../results/3_experiments/baseline/figures/}
+  {../results/4_lyrics/}
+  {../results/4_text_mining/}}
+
+% --- Bibliographie : normes APA 7 ---
+\usepackage[backend=biber,style=apa]{biblatex}
+\addbibresource{references.bib}
+\AtBeginDocument{\renewcommand*{\mkbibnamefamily}[1]{#1}}    % noms sans petites capitales
+\setlength{\bibitemsep}{5pt}
+\DefineBibliographyStrings{french}{jourarticle={article}}
+\DeclareFieldFormat{urldate}{Consulté le \stripzeros{\thefield{urlday}} \mkbibmonth{\thefield{urlmonth}} \thefield{urlyear}, à l'adresse}
+
+% --- Liens ---
+\definecolor{lien}{RGB}{31,56,120}
+\usepackage[colorlinks,allcolors=lien]{hyperref}
+
+% --- Couleurs du modèle LSM ---
+\definecolor{lsmor}{RGB}{171,146,47}
+\definecolor{lsmjaune}{RGB}{255,207,61}
+
+% --- Commandes du rapport ---
+\newif\ifbrouillon
+\newcommand{\dance}{\emph{danceability}}
+% \acompleter{...} : note de travail, masquée avec \brouillonfalse
+\newcommand{\acompleter}[1]{\ifbrouillon
+  \begin{tcolorbox}[enhanced,frame hidden,colback=orange!7,borderline west={2pt}{0pt}{orange!80!black},
+    sharp corners,left=7pt,right=5pt,top=3pt,bottom=3pt,fontupper=\small]
+  \textbf{À compléter.} #1
+  \end{tcolorbox}\fi}
+% \val : valeur manquante, visible même hors brouillon pour ne pas l'oublier
+\newcommand{\val}{\textcolor{red!80!black}{\textbf{[?]}}}
+
+% --- Annexes : « Annexe 1 – Titre », figures et tableaux numérotés A1, A2... ---
+\newcounter{annexe}
+\newcommand{\debutannexes}{\clearpage
+  \section*{Annexes}\addcontentsline{toc}{section}{Annexes}%
+  \setcounter{figure}{0}\setcounter{table}{0}%
+  \renewcommand{\thefigure}{A\arabic{figure}}\renewcommand{\thetable}{A\arabic{table}}%
+  \renewcommand{\theHfigure}{A\arabic{figure}}\renewcommand{\theHtable}{A\arabic{table}}}
+\newcommand{\annexe}[1]{\par\refstepcounter{annexe}%
+  \subsection*{Annexe \theannexe{} -- #1}%
+  \addcontentsline{toc}{subsection}{Annexe \theannexe{} -- #1}}

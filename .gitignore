@@ -4,10 +4,8 @@ __pycache__/
 .ipynb_checkpoints/
 
 # Données 
-data/1_raw_data/
-data/2_clean_data/
-data/3_scraped_data/
-data/4_features_data/
+# Seul fichier refusé par GitHub (287 Mo, maximum 100 Mo). La même table est dans parquet/
+data/3_scraped_data/listenbrainz/artist_relationships.csv
 
 # Clés d'API (jamais sur GitHub)
 api_keys.txt

@@ -10,7 +10,7 @@
 | **Sorties** | `data/4_features_data/lyrics_clean.parquet`, `data/4_features_data/lyrics_features.csv` et ce dossier `results/4_lyrics/` |
 | **Bibliothèques ajoutées** | `lingua-language-detector` (détection de la langue), `vaderSentiment` (sentiment) |
 
-Le parquet LRCLIB et la table nettoyée **ne sont jamais modifiés**. Les paroles restent dans `data/`, qui est ignoré par Git.
+Le parquet LRCLIB et la table nettoyée **ne sont jamais modifiés**. Les paroles et les métriques sont dans `data/`, partagé sur Git.
 
 ---
 

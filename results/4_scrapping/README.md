@@ -317,4 +317,4 @@ Il suffit de relancer la même commande : ce qui est déjà enregistré est saut
 - **Une valeur absente reste vide** : rien n'est inventé.
 - **Seules les colonnes utiles** au modèle, au graphe ou à la vérification sont gardées. Le titre, l'artiste et la durée Spotify ne sont pas répétés dans les fichiers ListenBrainz : on les retrouve dans la table nettoyée par `track_id`.
 - **Chaque ligne porte sa date de collecte** (`collected_at` ou `scraped_at`), car les nombres d'écoutes augmentent chaque jour. L'adresse de chaque requête n'est pas répétée sur chaque ligne : elle est dans `scraping_log.csv` (ListenBrainz) et se reconstruit à partir du MBID.
-- Les données collectées restent dans `data/3_scraped_data/`, ignoré par Git : elles ne sont jamais publiées.
+- Les données collectées sont dans `data/3_scraped_data/`, partagé sur Git, sauf `artist_relationships.csv` (trop lourd pour GitHub) : la même table est dans `parquet/`.

@@ -1,0 +1,49 @@
+% !TeX document-id = {6e226200-16d5-4ca8-a955-a4c834c5ff92}
+% !TeX program = pdflatex
+% !BIB program = biber
+%
+% Rapport du projet MLSMM2153 : Web Mining
+% Compilation (depuis ce dossier) : latexmk -pdf rapport_MLSMM2153_group_x.tex
+% Mode d'emploi : voir README.md. Avant la remise, remplacer « x » par le numéro de groupe.
+
+\documentclass[11pt,a4paper]{article}
+
+\input{preambule}
+
+% --- Mode brouillon : \brouillontrue affiche les encadrés « À compléter », \brouillonfalse les masque
+\brouillontrue
+
+% --- Page de garde (À COMPLÉTER) ---
+\newcommand{\titre}{Étude de l'apport des données du web à la prédiction de la danceability d'un morceau de musique}
+\newcommand{\soustitre}{Rapport Web Mining (MLSMM2153)}
+\newcommand{\auteurs}{CLOET Jean, GOELEN Martin et LEFEBVRE Baptiste}
+\newcommand{\groupe}{11}
+\newcommand{\professeurs}{VANDE KERCKHOVE Corentin et COURTAIN Sylvain}
+\newcommand{\anneeacad}{2026-2027}
+\newcommand{\master}{Ingénieur de gestion a finalité spécialisée - Business Analytics}
+\newcommand{\depot}{https://github.com/baptou-lefou/web_mining_project}
+
+\begin{document}
+
+% Pages liminaires
+\input{sections/00_page_de_garde}
+\pagenumbering{roman}
+{\setstretch{0.93}\setlength{\parskip}{0pt}\tableofcontents}
+\clearpage
+
+% Corps du rapport : 12 pages maximum
+\pagenumbering{arabic}
+\input{sections/01_introduction}
+\input{sections/02_jeu_de_donnees}
+% Sections suivantes : à ajouter au fur et à mesure (03_collecte, 04_prediction_baseline, ...)
+
+\clearpage
+\printbibliography[heading=bibintoc,title=Références]
+
+% Annexes (hors limite de pages) : les autres seront ajoutées avec leur section
+\debutannexes
+\input{annexes/01_reproduction}
+\input{annexes/02_exploration}
+
+\input{sections/99_quatrieme_couverture}
+\end{document}
