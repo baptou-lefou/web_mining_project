@@ -175,8 +175,6 @@ Lancement du 23/12/2026, sur le jeu commun (environ 5 minutes sur 12 cœurs).
 - La RMSE du test est un peu plus élevée que celle de la CV (0,1359 contre 0,1326), un écart un peu plus grand que l'écart-type entre les plis. Dans les deux cas, les artistes évalués n'ont jamais été vus.
 - C'est la référence à battre pour les expériences enrichies : elles utiliseront XGBoost, avec les mêmes plages d'hyperparamètres et les mêmes morceaux.
 
-**À ne pas comparer avec l'ancienne baseline.** Avant le jeu commun, elle portait sur 81 186 morceaux (RMSE de 0,1307 en CV et 0,1352 sur le test, R² de 0,421). Les morceaux ne sont plus les mêmes, donc l'écart ne dit pas si le modèle est meilleur ou moins bon.
-
 ---
 
 ## Apport des variables des paroles (`baseline_vs_lyrics_features`)

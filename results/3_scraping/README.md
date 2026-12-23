@@ -175,8 +175,8 @@ Volume : environ 66 000 requêtes, dont 54 000 pour les appels 7 et 8.
 
 | Appel | Pourquoi |
 |---|---|
-| `GET /1/lb-radio/artist/{mbid}` | 2e liste d'artistes similaires (20 au plus), sans score. 81 % de ses couples sont déjà dans l'appel 7, pour 1 requête de plus par artiste (environ 2 à 6 h) |
-| `GET /1/stats/artist/{mbid}/listeners` | Presque les mêmes totaux que l'appel 6, pour 1 requête par artiste. Renvoie aussi des pseudos d'utilisateurs (jamais gardés) |
+| `GET /1/lb-radio/artist/{mbid}` | 2e liste d'artistes similaires (20 au plus), sans score : fait double emploi avec l'appel 7, pour 1 requête de plus par artiste (environ 2 à 6 h) |
+| `GET /1/stats/artist/{mbid}/listeners` | Des totaux du même type que l'appel 6, pour 1 requête par artiste. Renvoie aussi des pseudos d'utilisateurs (jamais gardés) |
 | `GET /1/popularity/top-release-groups-for-artist/{mbid}` | Top des albums de l'artiste : 1 requête par artiste, apport faible |
 | `GET /1/metadata/release_group/`, `POST /1/popularity/release-group`, `GET /1/stats/release-group/{mbid}/listeners` | Informations sur les albums, peu utiles pour le modèle |
 | `GET /1/metadata/lookup/` | Même chose que l'appel 1, mais un morceau par requête |

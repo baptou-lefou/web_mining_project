@@ -29,17 +29,15 @@ Pour mesurer ce qu'apporte une source, il faut que **seules les variables change
 Les 35 958 morceaux gardés se répartissent en **30 105 morceaux chantés en anglais** et **5 853 instrumentaux**.
 
 **Les choix faits ici**
-- **Balises entre crochets retirées** : `[Chorus]`, `[Verse 1]`, `[offset:0]`… Elles ne sont pas chantées, et seuls 264 morceaux en contenaient.
+- **Balises entre crochets retirées** : `[Chorus]`, `[Verse 1]`, `[offset:0]`… Elles ne sont pas chantées.
 - **Lignes entre parenthèses gardées** : ce sont les chœurs, « (ooh) », qui sont bien chantés.
-- **Instrumental** = marqué instrumental par LRCLIB **et** sans paroles. Pour les 5 morceaux marqués instrumentaux mais avec des paroles, les paroles l'emportent.
+- **Instrumental** = marqué instrumental par LRCLIB **et** sans paroles. Si un morceau est marqué instrumental mais a des paroles, les paroles l'emportent.
 - **Pas de longueur minimum** : un morceau très court reste. Ses métriques sont simplement moins stables.
 - **Langue** : le détecteur `lingua` est construit sur **toutes les langues**, pour ne pas forcer un choix entre quelques-unes. Il donne la confiance, entre 0 et 1, que le texte est en anglais. Le seuil de 0,5 change peu de chose :
 
 | Seuil | 0,3 | **0,5** | 0,7 | 0,9 |
 |---|---:|---:|---:|---:|
 | Morceaux chantés gardés | 30 176 | **30 105** | 30 039 | 29 944 |
-
-Les langues retirées sont surtout le portugais (6 443), l'espagnol (6 429), le japonais (1 857), le chinois (1 525), l'hindi (1 377) et l'allemand (1 258).
 
 **Ce que ça implique pour la suite** : un morceau retiré ici n'est **pas dans le jeu commun**, c'est le premier filtre du script 2. C'est le filtre qui en retire le plus : 45 228 morceaux sur 81 186.
 
@@ -140,7 +138,7 @@ N'y sont pas, et se rejoignent si besoin :
 
 ## Limites
 
-- **Le jeu n'est plus représentatif de Spotify.** Il favorise les artistes connus (page Wikipédia) et anglophones (paroles). Le rock et la country y pèsent 2,8 fois plus que dans la table nettoyée ; forró et study disparaissent. Les résultats valent pour ce type de morceaux.
-- **Artistes invités** : le découpage est groupé par artiste *principal*. 7,1 % des morceaux du test ont un artiste invité qui est artiste principal dans le train.
-- **Paroles communes au train et au test** : 4 morceaux du test sont des reprises ou des remix dont le texte est aussi dans le train, par un autre artiste (par exemple *Can't Help Falling in Love*). Ils sont gardés : sur 4 738 morceaux, l'effet est négligeable.
-- **Homonymes possibles** : 794 artistes sur 4 698 (1 636 morceaux) ont été identifiés dans ListenBrainz par leur nom seul, sans confirmation par un de leurs morceaux.
+- **Le jeu n'est plus représentatif de Spotify.** Il favorise les artistes connus (page Wikipédia) et anglophones (paroles). Les résultats valent pour ce type de morceaux.
+- **Artistes invités** : le découpage est groupé par artiste *principal*. Un artiste invité sur un morceau du test peut donc être artiste principal dans le train.
+- **Paroles communes au train et au test** : 4 textes sont présents des deux côtés, chantés par des artistes différents (`corpus_summary`, partie 6). Ces morceaux sont gardés : ils sont trop peu nombreux pour fausser la mesure.
+- **Homonymes possibles** : certains artistes ont été identifiés dans ListenBrainz par leur nom seul, sans confirmation par un de leurs morceaux.

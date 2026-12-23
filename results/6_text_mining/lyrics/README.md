@@ -1,19 +1,19 @@
 # Partie 6 : text mining des paroles
 
-> **En bref** : un modèle ne lit pas du texte, seulement des nombres. Cette partie transforme les paroles en nombres, en deux temps : le **prétraitement** nettoie chaque texte et le réduit à une liste de mots propres, puis le **TF-IDF** transforme cette liste en un vecteur de 1 000 poids, un par mot.
+> **En bref** : un modèle ne lit pas du texte, seulement des nombres. Cette partie transforme les paroles en nombres, en deux temps. Le **prétraitement** nettoie chaque texte et le réduit à une liste de mots propres. Cette liste devient ensuite un vecteur, de deux façons différentes : le **TF-IDF** donne 1 000 poids, un par mot, et **Doc2Vec** donne 50 nombres appris par un petit réseau de neurones.
 
-## Les deux scripts et leur rôle
+## Les trois scripts et leur rôle
 
-| | Script 1 : `lyrics_preprocessing.py` | Script 2 : `lyrics_tfidf.py` |
-|---|---|---|
-| **Rôle** | Préparer le texte | Transformer le texte en nombres |
-| **Entrée** | Les paroles brutes : `data/4_common_dataset/lyrics_clean.parquet` | Les mots propres : `data/6_text_mining/lyrics_lemmas.parquet` |
-| **Sortie** | `data/6_text_mining/lyrics_lemmas.parquet` : une suite de mots par morceau | `data/6_text_mining/lyrics_tfidf.parquet` : 1 000 nombres par morceau |
-| **Exemple** | « I'm dancing, oh! » → `dance oh` | `dance oh` → `tfidf_dance` et `tfidf_oh` positifs, les 998 autres à 0 |
-| **Cours** | Exercice 6 | Exercice 7 |
-| **Lancement** | `uv run python src/p6_text_mining/lyrics_preprocessing.py` (1 min 30) | `uv run python src/p6_text_mining/lyrics_tfidf.py` (15 s) |
+| | Script 1 : `lyrics_preprocessing.py` | Script 2 : `lyrics_tfidf.py` | Script 3 : `lyrics_doc2vec.py` |
+|---|---|---|---|
+| **Rôle** | Préparer le texte | Compter les mots importants | Apprendre un résumé chiffré du texte |
+| **Entrée** | Les paroles brutes : `data/4_common_dataset/lyrics_clean.parquet` | Les mots propres : `data/6_text_mining/lyrics_lemmas.parquet` | Les mêmes mots propres |
+| **Sortie** (dans `data/6_text_mining/`) | `lyrics_lemmas.parquet` : une suite de mots par morceau | `lyrics_tfidf.parquet` : 1 000 nombres par morceau | `lyrics_doc2vec.parquet` : 50 nombres par morceau |
+| **Exemple** | « I'm dancing, oh! » → `dance oh` | `dance oh` → `tfidf_dance` et `tfidf_oh` positifs, les 998 autres à 0 | `dance oh` → 50 nombres, tous différents de 0 |
+| **Cours** | Exercice 6 | Exercice 7 | Exercice 8a |
+| **Lancement** | `uv run python src/p6_text_mining/lyrics_preprocessing.py` (1 min 30) | `uv run python src/p6_text_mining/lyrics_tfidf.py` (15 s) | `uv run python src/p6_text_mining/lyrics_doc2vec.py` (2 min) |
 
-Ils sont séparés parce que le prétraitement ne sert pas qu'au TF-IDF, et que le TF-IDF peut ainsi être relancé sans tout renettoyer. Les deux portent sur les 23 690 morceaux du jeu commun : 20 732 chantés et 2 958 instrumentaux, sans texte.
+Le prétraitement est séparé parce qu'il sert aux deux représentations : on peut les recalculer sans tout renettoyer. Les trois scripts portent sur les 23 690 morceaux du jeu commun : 20 732 chantés et 2 958 instrumentaux, sans texte.
 
 ---
 
@@ -27,7 +27,7 @@ Ils sont séparés parce que le prétraitement ne sert pas qu'au TF-IDF, et que 
 | 2b | `tokenize_documents` | Coupe le texte en mots avec `nltk.word_tokenize` | 44 618 |
 | 2c | `remove_stopwords` | Retire les mots vides (the, you, and…) et les lettres seules | 44 455 |
 | 2d | `lemmatize_documents` | Ramène chaque mot à sa forme de base (« dancing » → « dance ») avec WordNet | 34 808 |
-| 2e | `filter_by_frequency` | Choisit les seuils de fréquence, réutilisés par le script 2 | 9 159 |
+| 2e | `filter_by_frequency` | Choisit les seuils de fréquence, réutilisés par le script 2 (et le minimum de 5 par le script 3) | 9 159 |
 | – | `save_lemmas` | Enregistre les mots de l'étape 2d. Pas ceux de 2e : le filtre doit pouvoir être refait dans chaque pli d'une validation croisée | – |
 
 **Les choix**
@@ -70,7 +70,7 @@ Avec N = nombre de chansons, et n = nombre de chansons qui contiennent le mot :
 | **Score maximum** | **Peut dépasser 1** | **1** |
 
 - **L'idée est la même** : un score est élevé si le mot est fréquent dans la chanson et rare dans les autres. Dans les deux cas, on raisonne au final en fréquence relative.
-- **Pourquoi le score du cours peut dépasser 1** : le TF ne dépasse jamais 1, mais l'IDF n'a pas de plafond (jusqu'à 6,63 sur nos 1 000 mots). Il suffit d'un mot rare et très répété : avec la formule du cours, « rave » aurait un score de 0,80 × 5,75 = 4,60 dans *Rave After Rave*. C'est très rare : 0,08 % des scores non nuls (calcul fait à part, sur le train).
+- **Pourquoi le score du cours peut dépasser 1** : le TF ne dépasse jamais 1, mais l'IDF n'a pas de plafond. Il suffit d'un mot rare et très répété dans une chanson.
 - **Pourquoi le nôtre ne le peut pas** : après la division par la norme, les carrés des scores d'une chanson s'additionnent pour donner 1. Un score de 1 veut dire que la chanson ne contient qu'un seul des 1 000 mots.
 - **Pourquoi garder scikit-learn** : c'est l'outil utilisé dans l'exercice 10c du cours, et avoir tous les scores entre 0 et 1 rend les chansons faciles à comparer.
 
@@ -78,7 +78,7 @@ Avec N = nombre de chansons, et n = nombre de chansons qui contiennent le mot :
 
 Sur les **16 598 morceaux chantés du train** : les 18 952 morceaux du train, moins les 2 354 instrumentaux, qui n'ont pas de paroles. Il calcule ensuite le vecteur des 23 690 morceaux, test et instrumentaux compris.
 
-**Et les remix et les lives ?** On les garde. Leurs paroles sont les mêmes que l'original, mais pas leur musique, donc pas forcément leur danceability. Il y a 342 copies de ce type dans le train, soit 2 % : les retirer pour apprendre le TF-IDF ne change pas l'erreur (0,1428 dans les deux cas, mesure faite à part).
+**Et les remix et les lives ?** On les garde. Leurs paroles sont les mêmes que l'original, mais pas leur musique, donc pas forcément leur danceability. Un même texte peut donc compter plusieurs fois dans l'apprentissage, mais c'est rare : 346 copies sur les 20 732 morceaux chantés (`corpus_summary`).
 
 ### Pourquoi apprendre sur le train seulement ?
 
@@ -116,27 +116,63 @@ Les 1 000 mots les plus fréquents couvrent l'essentiel du texte, et chacun est 
 
 ### Pourquoi des unigrammes ?
 
-Un unigramme est un mot seul (« let »), un bigramme une suite de deux mots (« let go »). Mesure faite à part le 23/12/2026, sur les 16 598 morceaux chantés du train : TF-IDF seul, 5 plis groupés par artiste, TF-IDF réappris dans chaque pli.
+Un unigramme est un mot seul (« let »), un bigramme une suite de deux mots (« let go »). On garde des unigrammes, comme dans l'exercice 7 du cours :
 
-| Vecteurs | RMSE, régression Ridge | RMSE, XGBoost (150 arbres) |
-|---|---:|---:|
-| **Unigrammes, 1 000 colonnes** | **0,1421** | **0,1419** |
-| Unigrammes + bigrammes, 1 000 colonnes | 0,1425 | 0,1421 |
-| Unigrammes, 2 000 colonnes | 0,1416 | 0,1415 |
-| Unigrammes + bigrammes, 2 000 colonnes | 0,1418 | 0,1418 |
-| Unigrammes, tous | 0,1418 | non mesuré |
-| Unigrammes + bigrammes, tous | 0,1410 | non mesuré |
+- **C'est lisible** : une colonne correspond à un seul mot.
+- **Les bigrammes multiplieraient les colonnes**, et chacun serait plus rare qu'un mot seul, donc plus difficile à apprendre pour le modèle.
+- **Dans des paroles, beaucoup répéteraient une information déjà présente** : « la la » n'apprend rien de plus que « la ».
 
-- **À taille égale, les bigrammes n'apportent rien** : ils font même très légèrement moins bien, car chacun prend la place d'un mot plus utile.
-- **Ils aident un peu si on les garde tous** : 0,6 % d'erreur en moins, sur les 5 plis. Mais il faut alors environ 47 000 colonnes, au lieu de 9 000 pour tous les mots seuls.
-- **Beaucoup répètent une information déjà présente** : les 5 bigrammes les plus fréquents sont « oh oh », « la la », « na na », « yeah yeah » et « ooh ooh ».
-- **Ils sont rares** : 74 % des bigrammes n'apparaissent que dans une seule chanson, contre 49 % des mots.
+C'est un choix raisonné : le code ne compare pas les deux versions.
+
+---
+
+## Script 3 : Doc2Vec
+
+**L'idée** : le TF-IDF compte les mots, donc « start » et « begin » n'ont rien en commun pour lui. Doc2Vec est un petit réseau de neurones qui apprend un vecteur court pour chaque chanson, en essayant de deviner les mots qu'elle contient. Deux chansons qui utilisent des mots proches reçoivent des vecteurs proches.
+
+| Fonction | Rôle |
+|---|---|
+| `learn_doc2vec` | Apprend le modèle, sur les 16 598 morceaux chantés du train |
+| `compute_vectors` | Calcule le vecteur de chaque texte avec le modèle appris, qui ne change plus |
+| `save_vectors` | Enregistre les vecteurs de tous les morceaux |
+| `fixed_hash` | Rend le résultat reproductible (voir plus bas) |
+
+**Pas de fuite vers le test** : le modèle est appris sur le train seulement, comme le TF-IDF. Dans une validation croisée, il faudra appeler `learn_doc2vec` sur la partie entraînement de chaque pli.
+
+**Le train passe aussi par `infer_vector`** : le modèle garde déjà un vecteur pour chaque texte du train, mais pas pour ceux du test. On recalcule donc tous les vecteurs de la même façon, pour que train et test soient comparables.
+
+**Les instrumentaux ont des cases vides (NaN)**, et non des zéros comme avec le TF-IDF. Pour le TF-IDF, 0 veut dire « le mot est absent », ce qui est vrai. Pour Doc2Vec, 0 est une position comme une autre : ce serait une valeur inventée. XGBoost accepte les cases vides.
+
+**Reproductible** : même avec une graine fixe, gensim part d'un point tiré avec la fonction `hash()` de Python, qui change à chaque lancement. Le script la remplace par `fixed_hash` : le relancer redonne les mêmes vecteurs.
+
+### PV-DBOW ou PV-DM ?
+
+Doc2Vec prolonge Word2Vec, qui donne un vecteur par mot. Il en existe deux versions, et chacune a son équivalent :
+
+| Word2Vec | Doc2Vec | Avec `want dance night` |
+|---|---|---|
+| CBOW : les voisins devinent le mot | **PV-DM** (`dm=1`) : les voisins **et la chanson** devinent le mot | `want` + `night` + la chanson → `dance` |
+| Skip-gram : le mot devine ses voisins | **PV-DBOW** (`dm=0`) : **la chanson** devine ses mots | la chanson → `want`, `dance`, `night` |
+
+Attention au nom : PV-D**BOW** ressemble à C**BOW**, mais il correspond à Skip-gram.
+
+**On utilise PV-DBOW**, alors que gensim utilise PV-DM par défaut. L'exercice 8a ne précise pas la version : il utilise donc PV-DM. Mais PV-DM repose sur les mots voisins, et on a retiré les mots vides. Dans « I want to dance with you all night », `dance` et `night` ne se suivent pas : ils ne sont voisins que dans nos lemmes. PV-DBOW ne regarde pas l'ordre des mots, donc il n'a pas ce problème.
+
+### Pourquoi ces réglages ?
+
+- **50 dimensions** : le train compte 16 598 textes, ce qui est peu pour un réseau de neurones. Un vecteur court demande moins d'exemples pour être bien appris.
+- **20 lectures des textes** : pour la même raison, le modèle doit relire les textes plusieurs fois.
+- **Mots vus au moins 5 fois** : même seuil que le TF-IDF. Le modèle connaît ainsi 12 418 mots.
+
+Ce sont des choix raisonnés : le code ne les compare pas à d'autres valeurs.
+
+**Différence avec le TF-IDF** : une dimension de Doc2Vec n'a pas de sens lisible, alors qu'une colonne du TF-IDF correspond à un mot.
 
 ---
 
 ## Fichiers de ce dossier
 
-Chaque tableau existe en CSV et en image.
+Chaque tableau existe en CSV et en image. Le script 3 n'écrit rien ici, seulement ses vecteurs dans `data/`.
 
 | Fichier | Contenu |
 |---|---|
@@ -149,6 +185,7 @@ Chaque tableau existe en CSV et en image.
 
 ## Limites
 
-- **L'ordre des mots est perdu**, et avec lui la négation : « not love » devient « love ».
-- **Les synonymes sont des colonnes sans lien** : « start » et « begin » n'ont rien en commun pour le TF-IDF.
-- **Une ligne de zéros révèle un instrumental** : une partie de ce qu'apportera le TF-IDF viendra de là.
+- **L'ordre des mots est perdu** avec les deux représentations, et avec lui la négation : « not love » devient « love ».
+- **TF-IDF : les synonymes sont des colonnes sans lien.** « start » et « begin » n'ont rien en commun.
+- **Doc2Vec : les dimensions ne s'interprètent pas**, et le modèle a besoin de beaucoup de textes pour apprendre des vecteurs fiables.
+- **Les instrumentaux se repèrent tout de suite** (zéros avec le TF-IDF, cases vides avec Doc2Vec) : une partie de ce qu'apporteront ces vecteurs viendra de là.

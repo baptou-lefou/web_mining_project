@@ -22,6 +22,7 @@ STEPS = {
     "lyrics_features": "p5_features/lyrics_features.py",
     "lyrics_preprocessing": "p6_text_mining/lyrics_preprocessing.py",
     "lyrics_tfidf": "p6_text_mining/lyrics_tfidf.py",
+    "lyrics_doc2vec": "p6_text_mining/lyrics_doc2vec.py",
     # partie 7 (link analysis) : à venir
     "baseline": "p8_experiments/baseline.py",
     "baseline_vs_lyrics_features": "p8_experiments/baseline_vs_lyrics_features.py",

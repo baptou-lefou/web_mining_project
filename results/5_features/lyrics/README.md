@@ -47,36 +47,13 @@ La corrélation est calculée sur les morceaux qui ont une valeur. Le même tabl
 **Les règles communes**
 - **Morceau par morceau** : chaque valeur ne dépend que des paroles du morceau lui-même. Il n'y a ni TF-IDF, ni normalisation sur l'ensemble des morceaux, donc aucune fuite vers le test.
 - **Instrumentaux** : le volume et le style valent 0, puisqu'il n'y a pas de mots. La répétition, le sentiment et le rythme valent NaN, puisqu'ils ne sont pas calculables.
-- **Rythme** : NaN aussi pour les 2 259 morceaux chantés **sans paroles synchronisées** (11 % des morceaux chantés).
+- **Rythme** : NaN aussi pour 2 262 morceaux chantés (11 %), faute de **paroles synchronisées** utilisables.
 - **Pas de valeur inventée** : NaN dès qu'une métrique n'est pas calculable.
 
 **Ce qu'il faut retenir**
 - Les signaux les plus forts viennent du **débit** et des **vocalises** : les morceaux dansants ont plus de mots par minute et plus de « oh, yeah, baby ».
 - Viennent ensuite la **structure dans le temps** (une intro courte, du chant presque tout le long) et la **répétition** (des lignes reprises, un vocabulaire moins varié).
 - Le **sentiment** joue surtout par le négatif : les paroles sombres vont avec moins de danceability, mais être « plus positif » ne change presque rien.
-
-**Les liens entre métriques à connaître**
-- `n_words` et `words_per_minute` : 0,87.
-- `lexical_diversity` et `repeated_line_ratio` : −0,60.
-- `intro_s` et `vocal_coverage` : −0,66.
-- `sentiment_compound` avec `sentiment_pos` (0,76) et avec `sentiment_neg` (−0,68).
-
----
-
-## Les métriques étudiées puis écartées
-
-Chaque métrique a été présentée (définition, hypothèse, cas particuliers, limites) puis pré-mesurée avant d'être codée. Celles-ci n'ont pas été gardées. Ces mesures datent du choix des métriques, avant le jeu commun : elles portent sur les 35 958 morceaux avec paroles anglaises ou instrumentaux.
-
-| Métrique | Pourquoi elle a été écartée |
-|---|---|
-| `n_lines`, `mean_words_per_line` | Non retenues. Le nombre de lignes est calculé dans le script, mais il ne devient pas une colonne |
-| `share_you` (you, your, you're…) | Signal faible (+0,04) ; le mot ne dit rien du ton |
-| `share_exclam` (part de lignes avec « ! ») | Aucun signal (+0,001) ; 87 % des morceaux n'ont aucun « ! ». La valeur reflète la façon de transcrire, pas la musique |
-| `lines_per_minute` | Fait doublon avec `words_per_minute` (0,80 à 0,88) |
-| `mean_gap_s` | C'est exactement l'inverse de `lines_per_minute` (−0,999) |
-| `std_gap_s`, et la variante `gap_cv` | Non retenues ; `std_gap_s` mélange régularité et débit |
-| `has_synced` | Presque aucun signal parmi les morceaux chantés (+0,02) ; son information est déjà portée par `is_instrumental` et les NaN du rythme |
-| `mean_word_length`, `share_i`, `title_share` | Métriques proposées en plus ; non retenues |
 
 ---
 
@@ -92,7 +69,7 @@ Chaque métrique a été présentée (définition, hypothèse, cas particuliers,
 
 **Rôle** : mesurer la diversité lexicale sans qu'elle dépende de la longueur du texte.
 
-**Pourquoi pas le simple ratio mots différents / mots ?** Plus un texte est long, plus ses mots se répètent, donc plus ce ratio baisse. Au moment du choix (30 105 morceaux chantés), il était corrélé à −0,43 avec `n_words`, et le MATTR à −0,02 seulement.
+**Pourquoi pas le simple ratio mots différents / mots ?** Plus un texte est long, plus ses mots se répètent, donc plus ce ratio baisse. Il mesurerait surtout la longueur du texte.
 
 **Comment** :
 - On fait glisser une fenêtre de 50 mots sur le texte (mots 1 à 50, puis 2 à 51, et ainsi de suite).
@@ -122,7 +99,7 @@ Chaque métrique a été présentée (définition, hypothèse, cas particuliers,
 **Comment** : on compte les mots de la liste, puis on divise par le nombre de mots. Aucun mot (instrumental) donne 0, comme toutes les métriques de style.
 
 **La liste `VOCABLES` (29 mots)** : `oh, ohh, ooh, oooh, oo, ah, ahh, aah, yeah, yea, la, na, da, doo, ba, hey, uh, whoa, woah, woo, eh, ay, ayy, aye, ha, mm, mmm, hmm, baby`.
-- Ce sont les formes les plus fréquentes du corpus, plus « baby », mot de remplissage typique de la pop. Sans « baby », la corrélation serait de +0,257 au lieu de +0,278.
+- Ce sont les formes les plus fréquentes du corpus, plus « baby », mot de remplissage typique de la pop.
 - Mots écartés, car ambigus : `o` (« O holy night »), `yo` (parfois « your »), `nah` (« no ») et `huh`.
 
 ### `line_sentiment(text)`, utilisée par le sentiment
@@ -135,10 +112,9 @@ Chaque métrique a été présentée (définition, hypothèse, cas particuliers,
 - Pour une ligne, il renvoie `compound`, la somme des notes ramenée entre −1 et +1 par `somme / √(somme² + 15)`. Par exemple, « I love you » donne +0,64.
 - Il renvoie aussi `pos` et `neg`, les parts positive et négative.
 
-**Pourquoi ligne par ligne, puis la moyenne (et pas le texte entier d'un coup) ?** Les deux versions ont été mesurées au moment du choix, sur les 30 105 morceaux chantés.
-- Sur une chanson entière, la somme des notes devient très grande et `compound` colle à ±1 : **59 % des morceaux dépassaient ±0,95**. Le score ne distinguait plus « un peu » de « très » positif.
-- VADER est conçu pour des phrases courtes. Ligne par ligne, aucun morceau ne sature.
-- Les deux versions classent les morceaux presque pareil (0,94), et la version ligne par ligne est 3 fois plus rapide.
+**Pourquoi ligne par ligne, puis la moyenne (et pas le texte entier d'un coup) ?**
+- Sur une chanson entière, la somme des notes devient très grande et `compound` colle à ±1 : le score ne distingue plus « un peu » de « très » positif.
+- VADER est conçu pour des phrases courtes. Sur une ligne, la somme reste petite et le score garde ses nuances.
 
 **Comment** :
 - Les lignes sont gardées telles quelles, et non passées par `lines()`, car VADER se sert des majuscules et de la ponctuation.
@@ -197,9 +173,9 @@ Chaque métrique a été présentée (définition, hypothèse, cas particuliers,
 ## Limites connues
 
 - **Les métriques ne portent que sur les 23 690 morceaux communs.** Ces morceaux sont plus anglophones et plus connus que l'ensemble de Spotify (voir les limites de la partie 4).
-- **Des paroles LRCLIB sont parfois fausses.** 4 morceaux dépassent 400 mots par minute, ce qui est presque impossible à chanter. Par exemple, *Tic toc* (Vybz Kartel) compte 673 mots pour 71 s. Ils sont gardés tels quels.
+- **Des paroles LRCLIB sont parfois fausses** (texte d'une autre chanson ou d'une autre version). Elles sont gardées telles quelles.
 - **Pour les 108 morceaux à synchronisation incohérente**, `vocal_coverage` vaut NaN, mais `intro_s` est gardée.
-- **VADER ne comprend ni l'ironie, ni l'argot, ni le contexte musical.** *Mad World* a des paroles tristes, mais une danceability de 0,63.
+- **VADER ne comprend ni l'ironie, ni l'argot, ni le contexte musical.**
 - **Les transcriptions varient selon la personne qui les a faites** : refrains abrégés « (x2) », vocalises notées ou pas, découpage des lignes, synchronisation à la main.
 
 ---

@@ -1,4 +1,4 @@
-"""Partie 6, script 2 sur 2 : vecteurs TF-IDF des paroles (liste de mots -> nombres).
+"""Partie 6, script 2 sur 3 : vecteurs TF-IDF des paroles (liste de mots -> nombres).
 
 Rôle : transformer les lemmes de chaque chanson en un vecteur, avec un poids par mot
 (exercice 7 du cours). Il ne nettoie aucun texte : c'est fait par le script 1,
@@ -49,9 +49,6 @@ WORD = r"\S+"   # un mot = tout ce qui est entre deux espaces (les lemmes sont d
 #     couvrir 8 points de plus, alors que passer de 500 à 1 000 en apportait plus de 10 ;
 #   - chaque mot gardé apparaît au moins 275 fois dans le train : assez pour que le modèle
 #     apprenne quelque chose de fiable. Avec 5 000 mots, on descendrait à 21 fois ;
-#   - la prédiction n'y perd presque rien. Mesure faite à part (régression Ridge sur le TF-IDF
-#     seul, validation croisée sur le train), RMSE : 0,1450 avec 300 mots, 0,1421 avec 1 000,
-#     0,1416 avec 2 000 et 0,1418 avec tous les mots ;
 #   - XGBoost reste rapide : son temps de calcul augmente avec le nombre de colonnes.
 # C'est un compromis entre information et taille, pas un optimum exact : 1 500 se défendrait aussi.
 MAX_FEATURES_TESTED = [100, 300, 500, 1000, 2000, 5000]  # valeurs comparées dans le tableau
