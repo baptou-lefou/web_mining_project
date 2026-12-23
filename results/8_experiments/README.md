@@ -179,6 +179,34 @@ Lancement du 23/12/2026, sur le jeu commun (environ 5 minutes sur 12 cœurs).
 
 ---
 
+## Apport des variables des paroles (`baseline_vs_lyrics_features`)
+
+**Script** : `src/p8_experiments/baseline_vs_lyrics_features.py`, à lancer après la baseline (environ 3 minutes).
+
+Il compare trois types de modèles, tous avec XGBoost et les hyperparamètres de la baseline, sur les mêmes morceaux et les mêmes plis :
+- **A** : la baseline. Ses scores de test sont relus dans `baseline/`, seuls ses scores par pli sont recalculés ;
+- **B** : la baseline + les 12 variables des paroles (`LYRICS_FEATURES` de `config.py`) ;
+- **C** : la baseline + une seule variable, pour chacune des 12.
+
+| Modèle | RMSE en CV | RMSE test | R² test |
+|---|---:|---:|---:|
+| A. Baseline | 0,1326 | 0,1359 | 0,377 |
+| **B. Baseline + 12 variables** | **0,1248** | **0,1274** | **0,453** |
+| C. Meilleure variable seule : `words_per_minute` | 0,1257 | 0,1286 | 0,442 |
+
+Les 12 variables améliorent la baseline sur les 5 plis, et le débit de paroles explique l'essentiel du gain. Huit variables ne font pas nettement mieux que `is_instrumental` seule. L'analyse complète est dans [interpretation.md](baseline_vs_lyrics_features/interpretation.md), écrite à la main : à relire si on relance le script.
+
+| Fichier de `results/8_experiments/baseline_vs_lyrics_features/` | Contenu |
+|---|---|
+| `performances.csv` | Une ligne par modèle : scores en CV et sur le test, gains par rapport à A |
+| `ranking.csv` | Les 12 variables classées sur leur gain moyen de RMSE en CV, comparées à `is_instrumental` |
+| `fold_scores.csv` | Scores et gains de chaque modèle sur chaque pli |
+| `figures/` | Comparaison des modèles, classement des gains |
+
+Cette analyse n'ajoute pas de ligne à `experiments_table.csv` : elle ne règle pas de nouveau modèle.
+
+---
+
 ## Fichiers produits
 
 Dans `results/8_experiments/<expérience>/`, **réécrit à chaque relance** :

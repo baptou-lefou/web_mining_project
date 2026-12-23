@@ -140,6 +140,57 @@ def plot_best_model_diagnostics(predictions, best_name, out_dir):
     _save(fig, out_dir, "best_model_diagnostics.png")
 
 
+def plot_enriched_models(performances, out_dir):
+    """RMSE, MAE et R² en CV de chaque modèle, avec la baseline en ligne de référence.
+    Des points et non des barres : les écarts sont petits, l'axe ne part donc pas de zéro."""
+    data = performances.sort_values("cv_rmse_mean").reset_index(drop=True)  # meilleur modèle en haut
+    baseline = data[data["model"].str.startswith("A.")].iloc[0]
+    # Couleur selon le type de modèle : A en noir, B en bleu, C en gris
+    colors = data["model"].str[0].map({"A": "black", "B": BLUE, "C": GREY})
+    titles = {"rmse": "RMSE (plus bas = mieux)", "mae": "MAE (plus bas = mieux)", "r2": "R² (plus haut = mieux)"}
+
+    fig, axes = plt.subplots(1, 3, figsize=(13, 5.5), sharey=True)
+    for ax, (metric, title) in zip(axes, titles.items()):
+        ax.axvline(baseline[f"cv_{metric}_mean"], color=RED, ls="--", lw=1.2, label="baseline")
+        ax.scatter(data[f"cv_{metric}_mean"], data.index, color=colors, s=55, zorder=3)
+        ax.set_title(title)
+        ax.grid(axis="x", alpha=0.3)
+        ax.locator_params(axis="x", nbins=5)  # peu de graduations : elles ne se chevauchent pas
+    axes[0].set_yticks(data.index, data["model"])
+    axes[0].invert_yaxis()
+    axes[0].legend(loc="lower left")
+    fig.suptitle("Performance moyenne en validation croisée (5 plis du train)")
+    _save(fig, out_dir, "models_cv_scores.png")
+
+
+def plot_feature_gains(ranking, fold_scores, out_dir):
+    """Gain de RMSE en CV de chaque variable ajoutée seule à la baseline : la moyenne en barre
+    et les 5 plis en points (bleu : gain stable, gris : non concluant)."""
+    colors = ranking["status"].map({"stable": BLUE, "non concluant": GREY})
+    fig, ax = plt.subplots(figsize=(9, 6))
+    ax.barh(ranking.index, ranking["gain_cv_rmse_mean"], height=0.6, color=colors)
+
+    for position, feature in enumerate(ranking["feature"]):
+        fold_gains = fold_scores.loc[fold_scores["model"] == f"C. + {feature}", "gain_rmse"]
+        heights = position + np.linspace(-0.2, 0.2, len(fold_gains))  # plis légèrement décalés : aucun point caché
+        ax.scatter(fold_gains, heights, s=28, color="black", edgecolor="white", zorder=3)
+
+    ax.axvline(0, color="black", lw=1)
+    ax.margins(x=0.05)
+    ax.use_sticky_edges = False  # laisse une marge à gauche de zéro, pour voir la ligne
+    ax.set_yticks(ranking.index, ranking["feature"])
+    ax.invert_yaxis()  # le plus grand gain en haut
+    ax.set_title("Gain de RMSE de chaque variable ajoutée seule à la baseline")
+    ax.set_xlabel("baisse de la RMSE en validation croisée (positif = mieux)")
+    # Légende faite à la main : une couleur absente du graphique n'y est pas mise
+    for status, color in {"stable": BLUE, "non concluant": GREY}.items():
+        if (ranking["status"] == status).any():
+            ax.barh(0, 0, color=color, label=f"gain moyen, {status}")
+    ax.scatter([], [], s=28, color="black", label="un pli")
+    ax.legend(loc="lower right")
+    _save(fig, out_dir, "feature_gains.png")
+
+
 # --- Figures des paroles (parties 5 et 6) ---------------------------------------
 def plot_lyrics_correlations(summary, out_dir):
     """Corrélation de Spearman de chaque métrique des paroles avec la danceability

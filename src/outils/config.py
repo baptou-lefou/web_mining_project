@@ -114,6 +114,22 @@ UNIT_COLUMNS = [
     "valence",
 ]
 
+# Les 12 métriques des paroles (calculées par p5_features/lyrics_features.py)
+LYRICS_FEATURES = [
+    "n_words",
+    "words_per_minute",
+    "lexical_diversity",
+    "repeated_line_ratio",
+    "top_line_share",
+    "share_vocables",
+    "sentiment_compound",
+    "sentiment_pos",
+    "sentiment_neg",
+    "intro_s",
+    "vocal_coverage",
+    "is_instrumental",
+]
+
 # Règles pour repérer les durées anormales
 MIN_DURATION_MS = 20_000          # en dessous : jingle / extrait
 MAX_DURATION_MS = 3_600_000       # au-dessus d'1 h : podcast, bruit blanc, mix

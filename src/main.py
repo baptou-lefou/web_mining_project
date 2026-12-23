@@ -23,6 +23,7 @@ STEPS = {
     "lyrics_text_mining": "p6_text_mining/lyrics_text_mining.py",
     # partie 7 (link analysis) : à venir
     "baseline": "p8_experiments/baseline.py",
+    "baseline_vs_lyrics_features": "p8_experiments/baseline_vs_lyrics_features.py",
 }
 
 # Collectes sur le web : plusieurs heures, donc seulement si on les demande par leur nom
