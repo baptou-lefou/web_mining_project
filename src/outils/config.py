@@ -51,6 +51,10 @@ COMMON_PATH = COMMON_DATA_DIR / "common_dataset.csv"
 FEATURES_DIR = DATA_DIR / "5_features"   # une table de variables par source (par src/p5_features/)
 LYRICS_FEATURES_PATH = FEATURES_DIR / "lyrics_features.csv"  # track_id + métriques des paroles
 
+TEXT_MINING_DATA_DIR = DATA_DIR / "6_text_mining"   # textes prétraités et vecteurs (par src/p6_text_mining/)
+LYRICS_LEMMAS_PATH = TEXT_MINING_DATA_DIR / "lyrics_lemmas.parquet"  # track_id + lemmes des paroles, séparés par des espaces
+LYRICS_TFIDF_PATH = TEXT_MINING_DATA_DIR / "lyrics_tfidf.parquet"    # track_id + un poids TF-IDF par mot gardé
+
 # --- Chemins : résultats -------------------------------------------------------
 # Même numérotation que les parties : results/<N>_... est produit par src/p<N>_...
 RESULTS_DIR = ROOT / "results"
@@ -67,7 +71,7 @@ COMMON_DIR = RESULTS_DIR / "4_common_dataset"     # sorties de src/p4_common_dat
 
 LYRICS_DIR = RESULTS_DIR / "5_features" / "lyrics"            # sorties de p5_features/lyrics_features.py (corrélations)
 
-TEXT_MINING_DIR = RESULTS_DIR / "6_text_mining" / "lyrics"    # sorties de p6_text_mining/lyrics_text_mining.py (journaux, figures)
+TEXT_MINING_DIR = RESULTS_DIR / "6_text_mining" / "lyrics"    # sorties de src/p6_text_mining/ (tableaux, figures)
 
 # Link analysis (graphe d'artistes) : à venir, pas encore utilisés
 LINK_ANALYSIS_DIR = RESULTS_DIR / "7_link_analysis"
@@ -129,6 +133,10 @@ LYRICS_FEATURES = [
     "vocal_coverage",
     "is_instrumental",
 ]
+
+# TF-IDF des paroles : nombre de mots gardés, les plus fréquents du train
+# (choix expliqué dans p6_text_mining/lyrics_tfidf.py)
+TFIDF_MAX_FEATURES = 1000
 
 # Règles pour repérer les durées anormales
 MIN_DURATION_MS = 20_000          # en dessous : jingle / extrait

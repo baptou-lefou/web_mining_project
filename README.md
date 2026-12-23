@@ -112,12 +112,12 @@ src/
   p3_scraping/                  # collectes : lrclib, listenbrainz, wikipedia
   p4_common_dataset/            # tri des paroles, morceaux communs à toutes les sources, train / test
   p5_features/                  # variables tirées directement des données (métriques des paroles)
-  p6_text_mining/               # préparation des textes (paroles)
+  p6_text_mining/               # préparation des textes et vecteurs TF-IDF (paroles)
   p7_link_analysis/             # graphe d'artistes (à venir)
   p8_experiments/               # baseline et expériences enrichies
   outils/                       # configuration, modèles et fonctions communes
 scripts/                       # tests des API, lancés une fois (hors pipeline)
-data/                          # 1_raw, 2_clean, 3_scraped, 4_common_dataset, 5_features
+data/                          # 1_raw, 2_clean, 3_scraped, 4_common_dataset, 5_features, 6_text_mining
 results/                       # même numérotation que src/
 rapport/                       # rapport LaTeX
 pyproject.toml                 # dépendances Python

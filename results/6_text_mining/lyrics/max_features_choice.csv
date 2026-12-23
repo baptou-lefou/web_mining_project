@@ -1,0 +1,8 @@
+max_features,% des occurrences couvertes,occurrences du mot le plus rare gardé
+100,42.9,3509
+300,63.3,1316
+500,72.8,706
+1000,83.3,275
+2000,91.1,95
+5000,97.7,21
+9159,100.0,5

@@ -20,7 +20,8 @@ STEPS = {
     "lyrics_clean": "p4_common_dataset/lyrics_clean.py",
     "common_dataset": "p4_common_dataset/common_dataset.py",
     "lyrics_features": "p5_features/lyrics_features.py",
-    "lyrics_text_mining": "p6_text_mining/lyrics_text_mining.py",
+    "lyrics_preprocessing": "p6_text_mining/lyrics_preprocessing.py",
+    "lyrics_tfidf": "p6_text_mining/lyrics_tfidf.py",
     # partie 7 (link analysis) : à venir
     "baseline": "p8_experiments/baseline.py",
     "baseline_vs_lyrics_features": "p8_experiments/baseline_vs_lyrics_features.py",

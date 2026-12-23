@@ -3,7 +3,7 @@ Provenance,Morceaux de la table nettoyée envoyés à LRCLIB,81186,"jointure /ap
 Provenance,Morceaux gardés (anglais + instrumentaux),35958,"confiance anglais (lingua) >= 0,5"
 Provenance,... présents aussi dans les autres sources,23690,Wikipédia et ListenBrainz (common_dataset.py)
 Taille,Documents (morceaux chantés),20732,un document = les paroles d'un morceau
-Taille,Instrumentaux (hors corpus),2958,"gardés dans le dataset, représentations en NaN"
+Taille,Instrumentaux (hors corpus),2958,"gardés dans le dataset, sans texte"
 Taille,Documents du train / du test,16 598 / 4 134,découpage de common_dataset.py
 Taille,Mots au total,5590336,
 Taille,Mots par document (médiane),247,

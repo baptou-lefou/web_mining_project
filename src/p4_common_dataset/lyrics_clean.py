@@ -9,7 +9,7 @@ puis nettoie le texte. Chaque filtre est tracé dans un journal. Rien n'est appr
 l'ensemble des morceaux, donc aucune fuite vers le test. Le parquet LRCLIB n'est jamais modifié.
 
 Sorties : data/4_common_dataset/lyrics_clean.parquet (paroles nettoyées), lu par common_dataset.py,
-          lyrics_features.py et lyrics_text_mining.py ;
+          lyrics_features.py et lyrics_preprocessing.py ;
           results/4_common_dataset/ (journal de nettoyage, en CSV et en image)
 """
 import re

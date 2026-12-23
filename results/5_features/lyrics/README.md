@@ -10,7 +10,7 @@
 | **Sorties** | `data/5_features/lyrics_features.csv` et ce dossier `results/5_features/lyrics/` |
 | **Bibliothèque ajoutée** | `vaderSentiment` (sentiment) |
 
-Le tri des paroles (langue, balises, instrumentaux) est décrit dans le [README de la partie 4](../../4_common_dataset/README.md). Le text mining (partie 6, `src/p6_text_mining/lyrics_text_mining.py`) part des mêmes morceaux et range ses résultats dans `results/6_text_mining/lyrics/`.
+Le tri des paroles (langue, balises, instrumentaux) est décrit dans le [README de la partie 4](../../4_common_dataset/README.md). Le text mining (partie 6, `src/p6_text_mining/lyrics_preprocessing.py`) part des mêmes morceaux et range ses résultats dans `results/6_text_mining/lyrics/`.
 
 ---
 

@@ -1,5 +1,5 @@
 max_df,termes retirés
-0.3,"go, know, get, like, love, come, say, make, see, time, want, one, feel, oh, take, never"
+0.3,"go, know, get, like, love, come, say, make, time, see, want, one, oh, feel, take, never"
 0.4,"go, know, get, like"
 0.5,"go, know"
 0.7,aucun

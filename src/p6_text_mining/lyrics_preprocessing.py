@@ -1,6 +1,10 @@
-"""Partie 6 : text mining des paroles anglaises.
+"""Partie 6, script 1 sur 2 : prétraitement des paroles (texte brut -> liste de mots propres).
 
-Lancement : uv run python src/p6_text_mining/lyrics_text_mining.py
+Rôle : préparer le texte, et rien d'autre. Chaque chanson entre comme un texte brut et ressort
+comme une suite de lemmes (« I'm dancing, oh! » -> « dance oh »).
+Il ne calcule aucun vecteur : c'est le rôle du script 2, lyrics_tfidf.py, qui part de ces lemmes.
+
+Lancement : uv run python src/p6_text_mining/lyrics_preprocessing.py
 Besoins :
   - les paroles nettoyées data/4_common_dataset/lyrics_clean.parquet
     (produites par p4_common_dataset/lyrics_clean.py) ;
@@ -15,21 +19,23 @@ Besoins :
   2c. remove_stopwords() : retrait des mots vides (liste nltk + would, could, us)
       et des tokens d'une seule lettre. Les vocalises (oh, yeah, baby...) sont gardées ;
   2d. lemmatize_documents() : chaque mot ramené à sa forme de base (lemmatisation WordNet) ;
-  2e. filter_by_frequency() : retire les termes trop rares (min_df) ou trop répandus (max_df),
-      comptés sur le train, avec une seule copie de chaque texte ;
+  2e. filter_by_frequency() : choisit les seuils pour retirer les termes trop rares (min_df) ou
+      trop répandus (max_df), comptés sur le train. lyrics_tfidf.py réutilise ces seuils ;
+  save_lemmas() : enregistre les lemmes de l'étape 2d, le résultat de ce script.
 
 Outils repris du cours (exercices 6 à 9 de mlsmm2153) : nltk pour les tokens,
 les mots vides et la lemmatisation.
-  (les étapes suivantes sont ajoutées une à une)
 
 Un document = les paroles d'un morceau chanté. Les instrumentaux n'ont pas de texte :
-ils restent dans le dataset, avec des représentations vides (NaN).
+ils restent dans le dataset, avec un texte vide (vecteur TF-IDF à zéro).
 
 Corpus : les morceaux présents dans toutes les sources, avec le découpage train / test de
 la table commune (groupé par artiste). Tout ce qui apprend sur le corpus (vocabulaire,
 seuils de fréquence...) n'utilise que les documents du train.
 
 Sorties :
+  - data/6_text_mining/lyrics_lemmas.parquet : track_id et lemmes de chaque morceau de la table
+    commune (texte vide pour un instrumental) ;
   - results/6_text_mining/lyrics/ : tableaux (CSV et image) qui justifient chaque choix, figures.
 """
 import re
@@ -46,7 +52,7 @@ from outils import config, viz  # noqa: E402
 from outils.display import print_part, print_section, print_table  # noqa: E402
 from p5_features.lyrics_features import words  # noqa: E402
 
-PART_TITLE = "PARTIE 6 : TEXT MINING DES PAROLES"
+PART_TITLE = "PARTIE 6 : PRÉTRAITEMENT DES PAROLES"
 
 # Caractères « non latins » : tout ce qui n'est ni un alphabet latin (accents compris,
 # \x00-\u024F), ni de la ponctuation typographique (\u2000-\u206F), ni un espace
@@ -110,7 +116,7 @@ def describe_corpus(df):
          "confiance anglais (lingua) >= 0,5"],
         ["Provenance", "... présents aussi dans les autres sources", len(df), "Wikipédia et ListenBrainz (common_dataset.py)"],
         ["Taille", "Documents (morceaux chantés)", len(docs), "un document = les paroles d'un morceau"],
-        ["Taille", "Instrumentaux (hors corpus)", (df["is_instrumental"] == 1).sum(), "gardés dans le dataset, représentations en NaN"],
+        ["Taille", "Instrumentaux (hors corpus)", (df["is_instrumental"] == 1).sum(), "gardés dans le dataset, sans texte"],
         ["Taille", "Documents du train / du test",
          f"{(docs['split'] == 'train').sum():,} / {(docs['split'] == 'test').sum():,}".replace(",", " "), "découpage de common_dataset.py"],
         ["Taille", "Mots au total", docs["n_words"].sum(), ""],
@@ -214,7 +220,7 @@ def clean_documents(docs):
     vocab_raw = {word for text in train["lyrics_clean"] for word in text.split()}
     vocab_clean = {word for text in train["text_clean"] for word in text.split()}
     print(f"Vocabulaire du train : {len(vocab_raw):,} mots bruts -> {len(vocab_clean):,} après nettoyage".replace(",", " "))
-    print(f"Documents vides après nettoyage : {(docs['text_clean'] == '').sum()} (représentation en NaN)")
+    print(f"Documents vides après nettoyage : {(docs['text_clean'] == '').sum()}")
 
     # Avant / après sur quelques lignes typiques (contractions, « g » perdu, ponctuation,
     # accolades, alphabet non latin)
@@ -387,19 +393,11 @@ MIN_DF_TESTED = [1, 2, 3, 5, 10, 20]       # valeurs comparées dans le contrôl
 MAX_DF_TESTED = [0.3, 0.4, 0.5, 0.7]
 
 
-def unique_train_documents(docs):
-    """Documents du train, avec une seule copie de chaque texte (après nettoyage).
-    Sinon, une chanson présente 5 fois (remix, live...) ferait passer à elle seule
-    ses mots rares au-dessus de min_df. C'est sur eux que tout ce qui apprend est ajusté."""
-    train = docs[docs["split"] == "train"]
-    return train.drop_duplicates("text_clean")
-
-
 def filter_by_frequency(docs):
     """Étape 2e : garde les termes présents dans au moins MIN_DF documents du train
     et dans au plus MAX_DF des documents du train."""
     print_section("Étape 2e : filtrage par fréquence documentaire")
-    train = unique_train_documents(docs)
+    train = docs[docs["split"] == "train"]
     n_docs = len(train)
     # Pas de fuite : les fréquences sont comptées sur le train seulement.
     # Un terme qui n'existe que dans le test est simplement ignoré.
@@ -408,7 +406,7 @@ def filter_by_frequency(docs):
     docs = docs.copy()
     docs["terms"] = docs["lemmas"].map(lambda lemmas: [t for t in lemmas if t in kept])
 
-    print(f"Documents du train (une copie par texte) : {n_docs:,}".replace(",", " "))
+    print(f"Documents du train : {n_docs:,}".replace(",", " "))
     print(f"Termes trop répandus retirés (> {MAX_DF:.0%} des documents) : "
           f"{sorted(t for t, n in doc_freq.items() if n > MAX_DF * n_docs)}")
     n_terms = docs["terms"].map(len)
@@ -456,7 +454,7 @@ def filter_by_frequency(docs):
     viz.render_table(reduction, config.TEXT_MINING_DIR, "vocabulary_reduction.png")
 
     # Contrôle 2 : les 30 termes les plus fréquents (en nombre d'occurrences dans le train)
-    train = unique_train_documents(docs)  # relu : il contient maintenant la colonne « terms »
+    train = docs[docs["split"] == "train"]  # relu : il contient maintenant la colonne « terms »
     counts = Counter(t for terms in train["terms"] for t in terms)
     top = pd.DataFrame(counts.most_common(30), columns=["terme", "occurrences"])
     top["% des documents"] = top["terme"].map(lambda t: doc_freq[t] / n_docs * 100).round(1)
@@ -469,6 +467,23 @@ def filter_by_frequency(docs):
         print("  avant :", " ".join(row["lyrics_clean"].split())[:200])
         print("  après :", " ".join(row["terms"])[:200])
     return docs
+
+
+# --- Enregistrement des lemmes -----------------------------------------------------
+def save_lemmas(corpus, docs):
+    """Enregistre les lemmes (étape 2d) de chaque morceau de la table commune, en une chaîne
+    séparée par des espaces. Un instrumental n'a pas de paroles : sa chaîne est vide.
+    On n'enregistre pas « terms » (étape 2e) : son filtre de fréquence est compté sur tout le
+    train, alors qu'une validation croisée doit pouvoir le refaire dans chaque pli."""
+    print_section("Enregistrement des lemmes")
+    lemmas = pd.DataFrame({"track_id": docs["track_id"], "lemmas": docs["lemmas"].map(" ".join)})
+    table = corpus[["track_id"]].merge(lemmas, on="track_id", how="left", validate="one_to_one")
+    table["lemmas"] = table["lemmas"].fillna("")
+
+    config.TEXT_MINING_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    table.to_parquet(config.LYRICS_LEMMAS_PATH, index=False)
+    print(f"{len(table)} morceaux, dont {(table['lemmas'] == '').sum()} sans texte (instrumentaux)")
+    print(f"Lemmes -> {config.LYRICS_LEMMAS_PATH.relative_to(config.ROOT)}")
 
 
 # Appel par le fichier lui-même
@@ -486,3 +501,4 @@ if __name__ == "__main__":
     docs = remove_stopwords(docs)
     docs = lemmatize_documents(docs)
     docs = filter_by_frequency(docs)
+    save_lemmas(corpus, docs)

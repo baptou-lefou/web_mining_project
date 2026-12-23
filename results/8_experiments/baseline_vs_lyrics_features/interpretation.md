@@ -66,6 +66,6 @@ Les instrumentaux forment 12,4 % du train (2 354 morceaux sur 18 952). Leurs mé
 - **Prédiction, pas causalité.** Une variable utile au modèle n'est pas une cause de la danceability. Le débit de paroles peut refléter le style du morceau mieux que ne le fait le genre Spotify.
 - **Jeu commun** : les résultats valent pour des morceaux anglophones ou instrumentaux, d'artistes présents sur Wikipédia.
 
-## 6. Conclusion pour le mémoire
+## 6. Conclusion pour le travail
 
 Nous avons mesuré l'apport de douze variables tirées des paroles à un modèle XGBoost fondé sur la durée, le caractère explicite et le genre, à hyperparamètres et découpage identiques. En validation croisée groupée par artiste, leur ajout réduit la RMSE de 0,1326 à 0,1248, soit 5,9 %, et porte le R² de 0,399 à 0,467. Ce gain apparaît sur les cinq plis et se confirme sur le test, où le R² passe de 0,377 à 0,453. L'essentiel provient du volume de paroles : ajouté seul, le nombre de mots par minute procure 88 % du gain total. Les autres variables améliorent aussi la baseline, mais huit d'entre elles ne font pas nettement mieux qu'un simple indicateur signalant les morceaux instrumentaux. Leur gain ne peut donc pas être attribué au contenu des paroles, en particulier pour le sentiment. Ces résultats traduisent une amélioration prédictive et non un effet causal. Ils restent liés à des hyperparamètres réglés pour la baseline et à cinq plis seulement.
