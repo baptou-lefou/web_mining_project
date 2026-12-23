@@ -4,13 +4,13 @@
 
 | | |
 |---|---|
-| **Script** | `src/p2_clean.py` |
-| **Lancement** | `uv run python src/p2_clean.py` |
-| **Besoin** | Le fichier brut, téléchargé par la partie 1. S'il manque, le script s'arrête avec un message qui dit de lancer `p1_explore.py` |
-| **Entrée** | `data/1_raw_data/raw_dataset_spotify.csv` (114 000 lignes × 21 colonnes) |
-| **Sorties** | `data/2_clean_data/clean_dataset_spotify.csv` (81 186 × 9) et ce dossier `results/2_cleaning/` |
+| **Script** | `src/p2_clean/clean.py` |
+| **Lancement** | `uv run python src/p2_clean/clean.py` |
+| **Besoin** | Le fichier brut, téléchargé par la partie 1. S'il manque, le script s'arrête avec un message qui dit de lancer `p1_load_explore/explore.py` |
+| **Entrée** | `data/1_raw/raw_dataset_spotify.csv` (114 000 lignes × 21 colonnes) |
+| **Sorties** | `data/2_clean/clean_dataset_spotify.csv` (81 186 × 9) et ce dossier `results/2_cleaning/` |
 
-La table nettoyée est l'entrée de **toute la suite** : les expériences (partie 3) et les collectes sur le web (partie 4).
+La table nettoyée est l'entrée de **toute la suite** : les collectes sur le web (partie 3), le jeu commun (partie 4) et, à travers lui, les expériences (partie 8).
 
 ---
 
@@ -90,7 +90,7 @@ df = log_step(log, "3. Durée < 20 s", df, df[df["duration_ms"] >= config.MIN_DU
 - Étape 5 : 24 257 au lieu de 24 259, pour la même raison.
 - Les 450 lignes entièrement identiques n'ont pas d'étape à elles : ce sont aussi des `track_id` en double, retirés à l'étape 5.
 
-**À quoi sert `main_artist` ?** C'est l'artiste envoyé aux API de la partie 4, et la colonne de groupe de la séparation train / test en partie 3.
+**À quoi sert `main_artist` ?** C'est l'artiste envoyé aux API de la partie 3, et la colonne de groupe de la séparation train / test, faite en partie 4.
 
 ---
 
@@ -98,7 +98,7 @@ df = log_step(log, "3. Durée < 20 s", df, df[df["duration_ms"] >= config.MIN_DU
 
 | Fichier | Contenu |
 |---|---|
-| `data/2_clean_data/clean_dataset_spotify.csv` | **La table nettoyée** : 81 186 lignes, une par `track_id`. Les 9 colonnes sont les 8 de `KEEP_COLUMNS` et `main_artist` |
+| `data/2_clean/clean_dataset_spotify.csv` | **La table nettoyée** : 81 186 lignes, une par `track_id`. Les 9 colonnes sont les 8 de `KEEP_COLUMNS` et `main_artist` |
 | `results/2_cleaning/cleaning_log.csv` | Le journal : une ligne par étape (`étape`, `lignes retirées`, `lignes restantes`, `motif`), plus le total |
 | `results/2_cleaning/cleaning_log.png` | Le même journal en image |
 

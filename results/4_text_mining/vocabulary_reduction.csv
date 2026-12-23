@@ -1,7 +1,0 @@
-étape,termes différents,occurrences
-brut (séparé aux espaces),145384,6307341
-2a. nettoyage,54846,6698044
-2b. tokenisation,54842,6699242
-2c. mots vides,54677,3120944
-2d. lemmatisation,43569,3120944
-2e. fréquence (5 docs <= df <= 50%),11149,2932392

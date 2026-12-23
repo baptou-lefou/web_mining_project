@@ -11,53 +11,70 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]  # src/outils/config.py -> racine du projet
 DATA_DIR = ROOT / "data"
 
-RAW_DATA_DIR = DATA_DIR / "1_raw_data"       # brut téléchargé (par p1_explore.py)
+RAW_DATA_DIR = DATA_DIR / "1_raw"       # brut téléchargé (par p1_load_explore/explore.py)
 KAGGLE_DATASET = "maharshipandya/-spotify-tracks-dataset"
 
 RAW_PATH = RAW_DATA_DIR / "raw_dataset_spotify.csv"
 
-CLEAN_DATA_DIR = DATA_DIR / "2_clean_data"   # table nettoyée (par p2_clean.py)
+CLEAN_DATA_DIR = DATA_DIR / "2_clean"   # table nettoyée (par p2_clean/clean.py)
 CLEAN_PATH = CLEAN_DATA_DIR / "clean_dataset_spotify.csv"
 
 # --- Chemins : scraping ------------------------------------------------------------
 # Clés et contact des API : fichier à la racine, jamais commité (voir .gitignore)
 API_KEYS_PATH = ROOT / "api_keys.txt"
-SCRAPED_DIR = DATA_DIR / "3_scraped_data"    # un sous-dossier par source
+SCRAPED_DIR = DATA_DIR / "3_scraped"    # un sous-dossier par source (par src/p3_scraping/)
 
-# LRCLIB (paroles, par src/scrapping/lrclib/lrclib_lyrics.py)
+# LRCLIB (paroles, par src/p3_scraping/lrclib.py)
 LRCLIB_DIR = SCRAPED_DIR / "lrclib"
 LRCLIB_LYRICS_PATH = LRCLIB_DIR / "lyrics_lrclib.parquet"  # une ligne par morceau traité, relu à la relance pour reprendre
 LRCLIB_API = "https://lrclib.net/api"
 
 # ListenBrainz (MBID, métadonnées MusicBrainz, popularité, relations entre artistes,
-# par src/scrapping/listenbrainz/listenbrainz_metadata.py)
+# par src/p3_scraping/listenbrainz.py)
 LISTENBRAINZ_DIR = SCRAPED_DIR / "listenbrainz"
 LISTENBRAINZ_API = "https://api.listenbrainz.org/1"
 LISTENBRAINZ_LABS_API = "https://labs.api.listenbrainz.org"  # API expérimentale (artistes similaires)
 MUSICBRAINZ_API = "https://musicbrainz.org/ws/2"  # recherche d'artiste par nom (1 requête / s)
 
+# Wikipédia (page de chaque artiste, par src/p3_scraping/wikipedia.py)
+WIKIPEDIA_DIR = SCRAPED_DIR / "wikipedia"
+WIKIPEDIA_ARTISTS_PATH = WIKIPEDIA_DIR / "artists_wikipedia.csv"  # une ligne par artiste principal
+
+# --- Chemins : jeu commun à toutes les sources (par src/p4_common_dataset/) -----------
+COMMON_DATA_DIR = DATA_DIR / "4_common_dataset"
+LYRICS_CLEAN_PATH = COMMON_DATA_DIR / "lyrics_clean.parquet"   # paroles LRCLIB nettoyées, en anglais (+ instrumentaux)
+# Morceaux présents dans toutes les sources, avec leur côté du découpage (train / test) : lu par
+# les métriques des paroles, le text mining et toutes les expériences
+COMMON_PATH = COMMON_DATA_DIR / "common_dataset.csv"
+
 # --- Chemins : variables tirées des données collectées ----------------------------
-FEATURES_DIR = DATA_DIR / "4_features_data"   # une table de variables par source (par p4_...)
-LYRICS_CLEAN_PATH = FEATURES_DIR / "lyrics_clean.parquet"   # paroles LRCLIB nettoyées, en anglais (+ instrumentaux)
+FEATURES_DIR = DATA_DIR / "5_features"   # une table de variables par source (par src/p5_features/)
 LYRICS_FEATURES_PATH = FEATURES_DIR / "lyrics_features.csv"  # track_id + métriques des paroles
 
 # --- Chemins : résultats -------------------------------------------------------
 # Même numérotation que les parties : results/<N>_... est produit par src/p<N>_...
 RESULTS_DIR = ROOT / "results"
-EXPLORATION_DIR = RESULTS_DIR / "1_exploration"   # sorties de p1_explore.py
+EXPLORATION_DIR = RESULTS_DIR / "1_exploration"   # sorties de p1_load_explore/explore.py
 
-CLEANING_DIR = RESULTS_DIR / "2_cleaning"         # sorties de p2_clean.py
+CLEANING_DIR = RESULTS_DIR / "2_cleaning"         # sorties de p2_clean/clean.py
 
-EXPERIMENTS_DIR = RESULTS_DIR / "3_experiments"   # sorties de p3_experiments.py (un sous-dossier par expérience)
-EXPERIMENTS_TABLE_PATH = EXPERIMENTS_DIR / "experiments_table.csv"  # Toutes les expériences et une ligne par expérience
-
-SCRAPING_DIR = RESULTS_DIR / "4_scrapping"      # documentation des API (scripts de src/scrapping/)
+SCRAPING_DIR = RESULTS_DIR / "3_scraping"         # documentation des API (scripts/)
 LISTENBRAINZ_ENDPOINTS_PATH = SCRAPING_DIR / "listenbrainz_endpoints.md"  # ce que renvoie chaque endpoint public testé
 LRCLIB_ENDPOINTS_PATH = SCRAPING_DIR / "lrclib_endpoints.md"  # idem pour LRCLIB
 # README.md (même dossier, écrit à la main) : documentation de la partie (collectes, appels, fichiers, fonctions)
 
-LYRICS_DIR = RESULTS_DIR / "4_lyrics"           # sorties de p4_lyrics_features.py (journal, corrélations)
-TEXT_MINING_DIR = RESULTS_DIR / "4_text_mining" # sorties de p4_lyrics_text_mining.py (journaux, figures)
+COMMON_DIR = RESULTS_DIR / "4_common_dataset"     # sorties de src/p4_common_dataset/ (journaux, contrôle des colonnes)
+
+LYRICS_DIR = RESULTS_DIR / "5_features" / "lyrics"            # sorties de p5_features/lyrics_features.py (corrélations)
+
+TEXT_MINING_DIR = RESULTS_DIR / "6_text_mining" / "lyrics"    # sorties de p6_text_mining/lyrics_text_mining.py (journaux, figures)
+
+# Link analysis (graphe d'artistes) : à venir, pas encore utilisés
+LINK_ANALYSIS_DIR = RESULTS_DIR / "7_link_analysis"
+LINK_ANALYSIS_DATA_DIR = DATA_DIR / "7_link_analysis"
+
+EXPERIMENTS_DIR = RESULTS_DIR / "8_experiments"   # sorties de src/p8_experiments/ (un sous-dossier par expérience)
+EXPERIMENTS_TABLE_PATH = EXPERIMENTS_DIR / "experiments_table.csv"  # Toutes les expériences et une ligne par expérience
 
 AUDIT_PATH = EXPLORATION_DIR / "explore_audit.csv"
 CLEANING_LOG_PATH = CLEANING_DIR / "cleaning_log.csv"
@@ -104,7 +121,7 @@ MAX_DURATION_MS = 3_600_000       # au-dessus d'1 h : podcast, bruit blanc, mix
 
 # --- Hasard et stratification ----------------------------------------------------
 RANDOM_STATE = 42    
-N_BINS = 50          # nombre de groupes de danceability pour stratifier le split train/test (p3)
+N_BINS = 50          # nombre de groupes de danceability pour stratifier le split train/test (common_dataset.py)
 
 
 # --- Protocole d'évaluation (le même pour toutes les expériences) ---------------

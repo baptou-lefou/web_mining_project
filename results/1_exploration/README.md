@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| **Script** | `src/p1_explore.py` |
-| **Lancement** | `uv run python src/p1_explore.py` |
+| **Script** | `src/p1_load_explore/explore.py` |
+| **Lancement** | `uv run python src/p1_load_explore/explore.py` |
 | **Besoin** | Une connexion internet au premier lancement (téléchargement depuis Kaggle) |
 | **Entrée** | Le dataset Kaggle `maharshipandya/-spotify-tracks-dataset` |
-| **Sorties** | `data/1_raw_data/raw_dataset_spotify.csv` et ce dossier `results/1_exploration/` |
+| **Sorties** | `data/1_raw/raw_dataset_spotify.csv` et ce dossier `results/1_exploration/` |
 
 ---
 
@@ -48,9 +48,9 @@ Le bloc `if __name__ == "__main__":` affiche le grand en-tête « PARTIE 1 » pu
 **Rôle** : récupérer le fichier brut.
 
 **Comment** :
-1. Si `data/1_raw_data/raw_dataset_spotify.csv` existe déjà, la fonction l'indique et s'arrête : la partie peut être relancée sans connexion.
+1. Si `data/1_raw/raw_dataset_spotify.csv` existe déjà, la fonction l'indique et s'arrête : la partie peut être relancée sans connexion.
 2. Sinon, `kagglehub.dataset_download(config.KAGGLE_DATASET, path="dataset.csv")` télécharge **seulement** le fichier `dataset.csv` dans le cache de kagglehub (dans le dossier utilisateur) et renvoie son chemin.
-3. `shutil.copy` le copie dans `data/1_raw_data/`, créé au besoin.
+3. `shutil.copy` le copie dans `data/1_raw/`, créé au besoin.
 
 `kagglehub` n'est importé qu'à ce moment-là : inutile de le charger si le fichier est déjà présent. Le CSV brut est partagé sur Git : le téléchargement ne sert que s'il manque.
 
@@ -123,7 +123,7 @@ Enchaîne les étapes : `download_raw_data()`, création du dossier `results/1_e
 
 | Fichier | Contenu |
 |---|---|
-| `data/1_raw_data/raw_dataset_spotify.csv` | Le dataset brut (114 000 × 21), seulement s'il était absent |
+| `data/1_raw/raw_dataset_spotify.csv` | Le dataset brut (114 000 × 21), seulement s'il était absent |
 | `columns_overview.csv` | Une ligne par colonne : type, valeurs présentes, manquantes, distinctes |
 | `describe_numeric.csv` | Statistiques des variables numériques : nombre, moyenne, écart-type, min, quartiles, max |
 | `describe_text.csv` | Statistiques des variables texte : nombre, valeurs distinctes, valeur la plus fréquente et sa fréquence |

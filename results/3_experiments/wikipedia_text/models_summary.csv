@@ -1,2 +1,0 @@
-model,cv_rmse_mean,cv_rmse_std,test_rmse,test_mae,test_r2,best_params
-XGBoost,0.12924293479777307,0.002118198053459309,0.1294315196684599,0.10338164409096201,0.4690728972646433,"{'model__learning_rate': 0.048917628051312216, 'model__max_depth': 6, 'model__min_child_weight': 3, 'model__n_estimators': 746, 'model__subsample': 0.6682096494749166}"

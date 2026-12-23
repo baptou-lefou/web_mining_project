@@ -5,7 +5,7 @@ __pycache__/
 
 # Données 
 # Seul fichier refusé par GitHub (287 Mo, maximum 100 Mo). La même table est dans parquet/
-data/3_scraped_data/listenbrainz/artist_relationships.csv
+data/3_scraped/listenbrainz/artist_relationships.csv
 
 # Clés d'API (jamais sur GitHub)
 api_keys.txt

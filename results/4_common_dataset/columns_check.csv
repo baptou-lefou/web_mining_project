@@ -1,0 +1,27 @@
+colonne,source,type,valeurs différentes,cases vides (%)
+track_id,Spotify,texte,23690,0.0
+artists,Spotify,texte,8958,0.0
+track_name,Spotify,texte,21636,0.0
+album_name,Spotify,texte,12719,0.0
+duration_ms,Spotify,nombre,18055,0.0
+explicit,Spotify,nombre,2,0.0
+track_genre,Spotify,texte,112,0.0
+danceability,Spotify,nombre,944,0.0
+main_artist,Spotify,texte,4698,0.0
+is_instrumental,paroles,nombre,2,0.0
+wiki_genres,Wikipédia,texte,3702,5.0
+wiki_origin,Wikipédia,texte,1605,37.9
+wiki_start_year,Wikipédia,nombre,102,5.3
+wiki_instruments,Wikipédia,texte,635,68.2
+wiki_labels,Wikipédia,texte,3801,10.2
+wiki_occupations,Wikipédia,texte,987,51.1
+artist_mbid,ListenBrainz,texte,4697,0.0
+lb_type,ListenBrainz,texte,6,0.5
+lb_gender,ListenBrainz,texte,4,48.2
+lb_area,ListenBrainz,texte,249,1.6
+lb_begin_year,ListenBrainz,nombre,161,5.6
+lb_artist_listens,ListenBrainz,nombre,4669,0.1
+lb_artist_listeners,ListenBrainz,nombre,4393,0.1
+lb_release_date,ListenBrainz,texte,4471,45.0
+lb_track_listens,ListenBrainz,nombre,10597,35.7
+split,découpage,texte,2,0.0

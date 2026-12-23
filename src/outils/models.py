@@ -1,6 +1,6 @@
 """Modèles comparés, chacun avec ses plages d'hyperparamètres.
 
-Utilisé par p3_experiments.py.
+Utilisé par p8_experiments/baseline.py.
 
 Modèles : Dummy (moyenne), Random Forest, XGBoost.
 
@@ -9,7 +9,7 @@ encodées en one-hot (une colonne 0/1 par modalité), les numériques passent
 telles quelles.
 
 Les hyperparamètres sont réglés par recherche aléatoire (RandomizedSearchCV dans
-p3_experiments.py) : chaque plage est une distribution dans laquelle on tire
+p8_experiments/baseline.py) : chaque plage est une distribution dans laquelle on tire
 N_ITER combinaisons (voir config.py).
   randint(a, b)    : entier entre a et b - 1
   uniform(a, b)    : réel entre a et a + b

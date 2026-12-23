@@ -140,7 +140,7 @@ def plot_best_model_diagnostics(predictions, best_name, out_dir):
     _save(fig, out_dir, "best_model_diagnostics.png")
 
 
-# --- Figures des paroles (partie 4) ---------------------------------------------
+# --- Figures des paroles (parties 5 et 6) ---------------------------------------
 def plot_lyrics_correlations(summary, out_dir):
     """Corrélation de Spearman de chaque métrique des paroles avec la danceability
     (bleu : positive, rouge : négative), la plus forte en haut."""

@@ -1,9 +1,0 @@
-{
-  "tracks": 81186,
-  "tracks_with_biography": 44899,
-  "artists_with_biography": 7287,
-  "distinct_nonempty_biographies": 7272,
-  "n_test": 16238,
-  "baseline_test_ids_and_targets_identical": true,
-  "text_components_planned": 24
-}

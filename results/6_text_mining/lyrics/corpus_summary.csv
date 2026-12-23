@@ -1,0 +1,18 @@
+catégorie,indicateur,valeur,commentaire
+Provenance,Morceaux de la table nettoyée envoyés à LRCLIB,81186,"jointure /api/get (artiste, titre, album, durée), puis /api/search (durée ±2 s)"
+Provenance,Morceaux gardés (anglais + instrumentaux),35958,"confiance anglais (lingua) >= 0,5"
+Provenance,... présents aussi dans les autres sources,23690,Wikipédia et ListenBrainz (common_dataset.py)
+Taille,Documents (morceaux chantés),20732,un document = les paroles d'un morceau
+Taille,Instrumentaux (hors corpus),2958,"gardés dans le dataset, représentations en NaN"
+Taille,Documents du train / du test,16 598 / 4 134,découpage de common_dataset.py
+Taille,Mots au total,5590336,
+Taille,Mots par document (médiane),247,
+Doublons,Morceaux aux paroles identiques (au caractère près),519,253 textes différents
+Doublons,Morceaux aux paroles identiques (mots en minuscules),672,"326 textes différents, 346 copies en trop"
+Doublons,... textes présents dans le train ET le test,4,10 morceaux : risque de fuite
+Qualité,Restes de balises [ ],12,retirés au nettoyage (étape 2a)
+Qualité,Restes { } < >,26,retirés au nettoyage (étape 2a)
+Qualité,"Liens (http, www)",2,retirés au nettoyage (étape 2a)
+Qualité,Lignes de crédits (« Producer: »...),4,
+Qualité,Documents avec des caractères non latins,784,"alphabets : hangul, devanagari, malayalam, gurmukhi, cyrillic ; retirés à l'étape 2a"
+Qualité,... dont plus de 5 % des caractères,214,passages dans une autre langue
