@@ -17,8 +17,8 @@ Besoins :
   4. save_vectors() : calcule le vecteur de tous les morceaux et l'enregistre.
 
 Pas de fuite vers le test : les mots et leurs IDF sont appris sur le train seulement, puis
-appliqués à tous les morceaux. Dans une validation croisée, il faudra appeler learn_tfidf()
-sur la partie entraînement de chaque pli.
+appliqués à tous les morceaux. Dans une validation croisée, l'expérience
+baseline_vs_lyrics_tfidf.py rappelle learn_tfidf() sur la partie entraînement de chaque pli.
 
 Sorties :
   - data/6_text_mining/lyrics_tfidf.parquet : track_id + une colonne tfidf_<mot> par mot gardé

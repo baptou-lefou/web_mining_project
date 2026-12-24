@@ -32,7 +32,7 @@ Le prétraitement est séparé parce qu'il sert au TF-IDF et à Doc2Vec : on peu
 
 **Pourquoi ne pas prendre seulement les lignes du pli ?** Parce que les nombres eux-mêmes ont été calculés avec tout le train, donc aussi avec les chansons qu'on veut évaluer. C'est comme des notes exprimées en écart à la moyenne de la classe : si on retire 5 élèves du tableau, leurs notes ont quand même compté dans la moyenne.
 
-**Ce qu'on fait à la place** : l'expérience `baseline_vs_lyrics_tfidf.py` relit les mots propres, puis réapprend le TF-IDF sur la partie entraînement de chaque pli avec `learn_tfidf()`. Elle ne lit donc jamais `lyrics_tfidf.parquet`. Ce fichier sert à explorer les vecteurs, par exemple pour voir les mots importants d'une chanson.
+**Ce qu'on fait à la place** : les expériences de la partie 8 relisent les mots propres, puis réapprennent la méthode sur la partie entraînement de chaque pli : `learn_tfidf()` dans `baseline_vs_lyrics_tfidf.py`, `learn_doc2vec()` dans `baseline_vs_lyrics_doc2vec.py`. Elles ne lisent donc jamais `lyrics_tfidf.parquet` ni `lyrics_doc2vec.parquet`. Ces deux fichiers servent à explorer les vecteurs, par exemple pour voir les mots importants d'une chanson. Pour BERT, `baseline_vs_lyrics_bert.py` relit directement `lyrics_bert.parquet`.
 
 ---
 
@@ -71,7 +71,7 @@ Le prétraitement est séparé parce qu'il sert au TF-IDF et à Doc2Vec : on peu
 | `learn_tfidf` | Apprend les 1 000 mots et leurs IDF, sur le train seulement |
 | `save_vectors` | Calcule le vecteur de tous les morceaux et l'enregistre |
 
-**Pas de fuite vers le test** : les mots et leurs IDF sont appris sur le train seulement. Dans une validation croisée, il faudra appeler `learn_tfidf` sur la partie entraînement de chaque pli.
+**Pas de fuite vers le test** : les mots et leurs IDF sont appris sur le train seulement. Dans une validation croisée, l'expérience `baseline_vs_lyrics_tfidf.py` rappelle `learn_tfidf` sur la partie entraînement de chaque pli.
 
 **Lignes à zéro** : 2 964 morceaux, soit les 2 958 instrumentaux et 6 morceaux chantés qui n'ont aucun des 1 000 mots.
 
@@ -156,7 +156,7 @@ C'est un choix raisonné : le code ne compare pas les deux versions.
 | `save_vectors` | Enregistre les vecteurs de tous les morceaux |
 | `fixed_hash` | Rend le résultat reproductible (voir plus bas) |
 
-**Pas de fuite vers le test** : le modèle est appris sur le train seulement, comme le TF-IDF. Dans une validation croisée, il faudra appeler `learn_doc2vec` sur la partie entraînement de chaque pli.
+**Pas de fuite vers le test** : le modèle est appris sur le train seulement, comme le TF-IDF. Dans une validation croisée, l'expérience `baseline_vs_lyrics_doc2vec.py` rappelle `learn_doc2vec` sur la partie entraînement de chaque pli.
 
 **Le train passe aussi par `infer_vector`** : le modèle garde déjà un vecteur pour chaque texte du train, mais pas pour ceux du test. On recalcule donc tous les vecteurs de la même façon, pour que train et test soient comparables.
 
@@ -225,15 +225,26 @@ Un modèle BERT ne lit qu'un nombre limité de **tokens** et ignore la suite. Un
 
 Ses auteurs demandent d'ajouter `search_document: ` devant chaque texte, car il a été entraîné ainsi. Le script le fait (`PREFIX`).
 
-### Pourquoi 256 dimensions ?
+### Pourquoi passer de 768 à 256 dimensions ?
 
-Le modèle décrit chaque chanson avec 768 nombres. On ne garde que les **256 premiers** (option `truncate_dim`).
+Le modèle décrit chaque chanson avec 768 nombres. On ne garde que les **256 premiers** (option `truncate_dim`), pour limiter le surapprentissage et se rapprocher de la taille des vecteurs Doc2Vec.
 
 1. **Le modèle est prévu pour.** Il a été entraîné avec la méthode *Matryoshka*, du nom des poupées russes : l'essentiel de l'information est placé dans les premiers nombres, et les suivants ajoutent des détails. 256 est la taille réduite choisie par ses auteurs, pas une valeur prise au hasard. Avec un modèle ordinaire, couper le vecteur ferait perdre de l'information sans contrôle.
 2. **On perd peu.** Dans les [tests de ses auteurs](https://huggingface.co/nomic-ai/modernbert-embed-base), le score moyen passe de 62,6 avec 768 dimensions à 61,2 avec 256.
 3. **Moins de colonnes, moins de surapprentissage.** Le train compte 18 952 morceaux. Avec 768 colonnes, cela fait 25 morceaux par colonne, contre 74 avec 256. Le modèle a donc moins d'occasions de retenir des détails propres au train, et il s'entraîne plus vite.
-4. **Aucune fuite possible.** On garde simplement les premiers nombres : rien n'est appris sur nos données. Une ACP réduirait aussi la taille, mais il faudrait la réapprendre dans chaque pli.
-5. **Un fichier trois fois plus petit**, donc plus facile à partager sur GitHub.
+4. **C'est cohérent avec Doc2Vec.** Dans nos expériences (partie 8), Doc2Vec fait mieux que le TF-IDF avec 50 nombres au lieu de 1 000 colonnes : un vecteur court peut suffire. Avec 256 dimensions, BERT est aussi plus proche de la taille de Doc2Vec, ce qui rend leur comparaison plus juste.
+5. **Aucune fuite possible.** On garde simplement les premiers nombres : rien n'est appris sur nos données. Une ACP réduirait aussi la taille, mais il faudrait la réapprendre dans chaque pli.
+6. **Un fichier trois fois plus petit**, donc plus facile à partager sur GitHub.
+
+**Ce que dit la littérature** sur la taille des vecteurs :
+
+| Article | Résultat |
+|---|---|
+| [Yin et Shen, 2018](https://arxiv.org/abs/1812.04224) | Pour des vecteurs de mots, il existe une taille optimale. C'est un compromis : trop peu de dimensions perd de l'information (biais), trop de dimensions ajoute du bruit (variance, la part de l'erreur liée au surapprentissage) |
+| [Raunak, 2017](https://arxiv.org/abs/1708.03629) | Réduire de moitié des vecteurs de mots, avec une ACP suivie d'une correction, donne des résultats similaires et le plus souvent meilleurs |
+| [Kusupati et al., 2022](https://arxiv.org/abs/2205.13147) | La méthode *Matryoshka* permet des vecteurs jusqu'à 14 fois plus courts sans perdre en précision, pour classer des images |
+
+Ces articles ne portent pas sur des paroles de chansons : ils justifient l'idée de réduire, pas le nombre exact de 256.
 
 Après la coupe, chaque vecteur est ramené à une longueur de 1 (`normalize_embeddings`), pour que toutes les chansons soient comparables.
 

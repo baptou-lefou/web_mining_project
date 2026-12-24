@@ -4,8 +4,8 @@
 
 | | |
 |---|---|
-| **Scripts** | `src/p8_experiments/baseline.py`, avec les modèles dans `src/outils/models.py` |
-| **Lancement** | `uv run python src/p8_experiments/baseline.py` (lance toutes les expériences) |
+| **Scripts** | Dans `src/p8_experiments/`, à lancer dans cet ordre : `baseline.py`, `baseline_vs_lyrics_features.py`, puis `baseline_vs_lyrics_tfidf.py`, `baseline_vs_lyrics_doc2vec.py` et `baseline_vs_lyrics_bert.py`. Les modèles sont dans `src/outils/models.py` |
+| **Lancement** | `uv run python src/p8_experiments/baseline.py`, et de même pour les autres |
 | **Besoin** | Le jeu commun à toutes les sources (partie 4). S'il manque, le script s'arrête avec un message qui dit de lancer `p4_common_dataset/common_dataset.py` |
 | **Entrée** | `data/4_common_dataset/common_dataset.csv` (23 690 morceaux, avec leur découpage train / test) |
 | **Sorties** | `results/8_experiments/<expérience>/` et `results/8_experiments/experiments_table.csv` |
@@ -83,7 +83,7 @@ Un exemple, avec l'ajout du TF-IDF aux 12 variables des paroles (RMSE, dans `bas
 
 Avec le pli 1 seulement, on aurait conclu que le TF-IDF aide. Les 5 plis montrent que non. C'est de là que viennent les « 5 sur 5 » et « 1 sur 5 » des tableaux de résultats.
 
-**La règle à respecter** : tout ce qui apprend sur les chansons (TF-IDF, Doc2Vec) doit être réappris dans chaque pli, sans les chansons évaluées. Le [README de la partie 6](../6_text_mining/lyrics/README.md) explique pourquoi on ne peut pas relire leurs fichiers.
+**La règle à respecter** : tout ce qui apprend sur les chansons (TF-IDF, Doc2Vec) doit être réappris dans chaque pli, sans les chansons évaluées. BERT n'est pas concerné : il est déjà entraîné et on ne le modifie pas. Le [README de la partie 6](../6_text_mining/lyrics/README.md) explique quels fichiers on peut relire.
 
 ---
 
@@ -226,6 +226,24 @@ Cette analyse n'ajoute pas de ligne à `experiments_table.csv` : elle ne règle 
 
 ---
 
+## Le protocole commun aux vecteurs de paroles (`comparison.py`)
+
+Les expériences sur le TF-IDF, Doc2Vec et BERT utilisent le même fichier, `src/p8_experiments/comparison.py`. Chaque script ne contient que ce qui lui est propre : comment il obtient ses variables. **Tout le reste est identique, donc un écart entre deux modèles vient forcément des variables.**
+
+| Fonction | Rôle |
+|---|---|
+| `make_pairs(df)` | Prépare les 6 couples (morceaux d'entraînement, morceaux évalués) : les 5 plis du train, puis le test |
+| `fit_and_score(train, evaluated, extra_features)` | Entraîne XGBoost avec les hyperparamètres de la baseline, puis calcule la RMSE, la MAE et le R² sur les morceaux évalués |
+| `load_saved_scores()` | Relit les scores des modèles A et B, enregistrés par `baseline_vs_lyrics_features.py` |
+| `compare_models(...)` | Calcule la moyenne et l'écart-type des 5 plis, et le gain de chaque modèle par rapport à sa référence |
+| `save_comparison(...)` | Enregistre `performances.csv`, `fold_scores.csv` et la figure, puis affiche les tableaux |
+
+Il reste donc deux fonctions dans chaque script :
+- **obtenir les vecteurs** : `add_tfidf()` et `add_doc2vec()` les calculent avec une méthode réapprise sur les morceaux d'entraînement. `load_vectors()`, pour BERT, relit simplement le fichier de la partie 6 ;
+- **mesurer** : `train_and_score()` entraîne les modèles C et D, puis les mesure sur les morceaux évalués.
+
+---
+
 ## Apport du TF-IDF des paroles (`baseline_vs_lyrics_tfidf`)
 
 **Script** : `src/p8_experiments/baseline_vs_lyrics_tfidf.py`, à lancer après `baseline_vs_lyrics_features.py` (environ 8 minutes).
@@ -244,7 +262,7 @@ Il compare quatre modèles, toujours avec XGBoost, les hyperparamètres de la ba
 | D. Baseline + 12 variables + TF-IDF | B | 0,1250 | 1 sur 5 | 0,1278 | 0,449 |
 
 - **Les mots des paroles aident** (C contre A), mais environ la moitié du gain vient du repérage des instrumentaux.
-- **Ils n'apportent plus rien une fois les 12 variables présentes** (D contre B). Le modèle B reste le meilleur.
+- **Ils n'apportent plus rien une fois les 12 variables présentes** (D contre B). Dans cette comparaison, le modèle B reste le meilleur.
 
 L'analyse complète est dans [interpretation.md](baseline_vs_lyrics_tfidf/interpretation.md), écrite à la main : à relire si on relance le script.
 
@@ -255,6 +273,72 @@ L'analyse complète est dans [interpretation.md](baseline_vs_lyrics_tfidf/interp
 | `performances.csv` | Une ligne par modèle : scores en CV et sur le test, gains par rapport à son modèle de référence |
 | `fold_scores.csv` | Scores de chaque modèle sur chaque pli |
 | `figures/models_rmse.png` | RMSE des quatre modèles : chaque pli, la moyenne et le test |
+
+---
+
+## Apport de Doc2Vec (`baseline_vs_lyrics_doc2vec`)
+
+**Script** : `src/p8_experiments/baseline_vs_lyrics_doc2vec.py`, à lancer après `baseline_vs_lyrics_features.py` (environ 3 min 30).
+
+La comparaison est la même que pour le TF-IDF, avec le vecteur Doc2Vec des paroles (50 nombres) à la place des 1 000 mots.
+
+| Modèle | Comparé à | RMSE en CV | Plis améliorés | RMSE test | R² test |
+|---|---|---:|---:|---:|---:|
+| A. Baseline | – | 0,1326 | – | 0,1359 | 0,377 |
+| B. Baseline + 12 variables | A | 0,1248 | 5 sur 5 | 0,1274 | 0,453 |
+| C. Baseline + Doc2Vec | A | 0,1273 | 5 sur 5 | 0,1298 | 0,432 |
+| **D. Baseline + 12 variables + Doc2Vec** | B | **0,1241** | 5 sur 5 | **0,1263** | **0,462** |
+
+- **Doc2Vec aide** (C contre A), et un peu moins de la moitié du gain vient du repérage des instrumentaux.
+- **Il apporte encore un petit gain une fois les 12 variables présentes** (D contre B) : 0,0007 de RMSE, sur les 5 plis.
+
+L'analyse complète est dans [interpretation.md](baseline_vs_lyrics_doc2vec/interpretation.md), écrite à la main : à relire si on relance le script.
+
+**Pas de fuite** : le script ne relit pas `lyrics_doc2vec.parquet`, appris sur tout le train. Il réapprend Doc2Vec sur la partie entraînement de chaque pli (`learn_doc2vec()` de la partie 6), puis calcule les vecteurs avec le modèle appris, qui ne change plus.
+
+Les fichiers produits sont les mêmes que pour le TF-IDF : `performances.csv`, `fold_scores.csv` et `figures/models_rmse.png`.
+
+---
+
+## Apport de BERT (`baseline_vs_lyrics_bert`)
+
+**Script** : `src/p8_experiments/baseline_vs_lyrics_bert.py`, à lancer après `baseline_vs_lyrics_features.py` et `lyrics_bert.py` (environ 3 minutes).
+
+La comparaison est toujours la même, avec le vecteur BERT des paroles. Il est réduit de **768 à 256 dimensions**, pour limiter le surapprentissage et se rapprocher de la taille des vecteurs Doc2Vec ([raisons et références](../6_text_mining/lyrics/README.md)).
+
+| Modèle | Comparé à | RMSE en CV | Plis améliorés | RMSE test | R² test |
+|---|---|---:|---:|---:|---:|
+| A. Baseline | – | 0,1326 | – | 0,1359 | 0,377 |
+| **B. Baseline + 12 variables** | A | **0,1248** | 5 sur 5 | **0,1274** | **0,453** |
+| C. Baseline + BERT | A | 0,1263 | 5 sur 5 | 0,1299 | 0,431 |
+| D. Baseline + 12 variables + BERT | B | 0,1247 | 3 sur 5 | 0,1272 | 0,455 |
+
+- **BERT aide** (C contre A), et plus d'un tiers du gain vient du repérage des instrumentaux.
+- **Il n'apporte rien de net une fois les 12 variables présentes** (D contre B) : le gain est de 0,0001 et change de signe selon le pli. À performance égale, on garde le modèle B, plus simple.
+
+L'analyse complète est dans [interpretation.md](baseline_vs_lyrics_bert/interpretation.md), écrite à la main : à relire si on relance le script.
+
+**Pas de fuite** : ici, le script relit directement `lyrics_bert.parquet`. BERT est déjà entraîné et on ne le modifie pas : le vecteur d'une chanson ne dépend que de ses propres paroles, donc il est le même dans tous les plis.
+
+Les fichiers produits sont les mêmes que pour le TF-IDF : `performances.csv`, `fold_scores.csv` et `figures/models_rmse.png`.
+
+---
+
+## Quelle représentation des paroles est la meilleure ?
+
+Les trois expériences utilisent les mêmes morceaux et les mêmes plis : leurs scores se comparent directement. RMSE en CV, plus bas = mieux :
+
+| Représentation des paroles | Colonnes | Avec la baseline (modèle C) | Avec la baseline et les 12 variables (modèle D) |
+|---|---:|---:|---:|
+| Aucune | – | 0,1326 | 0,1248 |
+| TF-IDF | 1 000 | 0,1281 | 0,1250 |
+| Doc2Vec | 50 | 0,1273 | **0,1241** |
+| BERT | 256 | **0,1263** | 0,1247 |
+
+- **Seule, la meilleure est BERT**, devant Doc2Vec et le TF-IDF. Aucune ne fait mieux que les 12 variables (0,1248).
+- **En complément des 12 variables, la meilleure est Doc2Vec**, la seule qui améliore les 5 plis. C'est aussi le vecteur le plus court.
+- **Le meilleur modèle à ce stade est donc la baseline + les 12 variables + Doc2Vec** : RMSE de 0,1241 en CV et de 0,1263 sur le test.
+- **À lire avec prudence** : dans la dernière colonne, les écarts sont de moins de 1 %, avec les hyperparamètres de la baseline. Un nouveau réglage pourrait donc changer cet ordre.
 
 ---
 
@@ -287,4 +371,4 @@ Dans `results/8_experiments/` :
 | `config.py` | `COMMON_PATH`, `EXPERIMENTS_DIR`, `EXPERIMENTS_TABLE_PATH`, `TARGET`, `RANDOM_STATE`, `TEST_SIZE`, `CV_FOLDS`, `GROUP_COLUMN`, `N_ITER`, `FEATURE_SETS` |
 | `models.py` | `make_preprocessing`, `dummy`, `random_forest`, `xgboost` |
 | `display.py` | `print_part`, `print_section`, `print_table` |
-| `viz.py` | `plot_model_comparison` (barres horizontales, meilleur modèle en haut), `plot_best_model_diagnostics` (nuage prédit / réel avec la diagonale de la prédiction parfaite, et histogramme des erreurs avec leur écart-type) |
+| `viz.py` | `plot_model_comparison` (barres horizontales, meilleur modèle en haut), `plot_best_model_diagnostics` (nuage prédit / réel avec la diagonale de la prédiction parfaite, et histogramme des erreurs avec leur écart-type), `plot_models_rmse` (RMSE des quatre modèles d'une comparaison : chaque pli, la moyenne et le test) |

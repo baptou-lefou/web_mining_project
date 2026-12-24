@@ -191,7 +191,7 @@ def plot_feature_gains(ranking, fold_scores, out_dir):
     _save(fig, out_dir, "feature_gains.png")
 
 
-def plot_tfidf_models(fold_scores, performances, out_dir):
+def plot_models_rmse(fold_scores, performances, out_dir):
     """RMSE de chaque modèle : les 5 plis en gris, leur moyenne en bleu et le test en rouge.
     Des points et non des barres : les écarts sont petits, l'axe ne part donc pas de zéro."""
     x = np.arange(len(performances))

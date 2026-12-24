@@ -19,7 +19,7 @@ La variable cible est `danceability`. Les autres variables audio calculées par 
 | 5. Variables | Calculer des métriques directement sur les données collectées (paroles : volume, répétition, sentiment, rythme…). | Paroles réalisées |
 | 6. Text Mining | Préparer les textes, puis les transformer en variables explicatives (paroles, biographies Wikipédia). | Paroles : prétraitement, TF-IDF, Doc2Vec et BERT réalisés |
 | 7. Link Analysis | Construire les graphes de relations et calculer des indicateurs de réseau. | À réaliser |
-| 8. Expériences | Entraîner la baseline (durée, genre Spotify, caractère explicite), puis lui comparer les modèles enrichis selon le même protocole. | Baseline, apport des variables des paroles et du TF-IDF réalisés |
+| 8. Expériences | Entraîner la baseline (durée, genre Spotify, caractère explicite), puis lui comparer les modèles enrichis selon le même protocole. | Baseline, apport des variables des paroles, du TF-IDF, de Doc2Vec et de BERT réalisés |
 
 Ces numéros sont ceux des dossiers de `src/`, `data/` et `results/`.
 
@@ -123,5 +123,21 @@ rapport/                       # rapport LaTeX
 pyproject.toml                 # dépendances Python
 uv.lock                        # versions des dépendances
 ```
+
+### CSV ou Parquet ?
+
+Les fichiers de `data/` utilisent deux formats, selon ce qu'ils contiennent :
+
+| Format | Pour quoi | Exemples |
+|---|---|---|
+| **CSV** | Les petites tables qu'on veut ouvrir et lire | `clean_dataset_spotify.csv`, `common_dataset.csv`, `lyrics_features.csv` |
+| **Parquet** | Les textes longs et les vecteurs | `lyrics_clean.parquet`, `lyrics_tfidf.parquet`, `lyrics_doc2vec.parquet`, `lyrics_bert.parquet` |
+
+- **Le CSV est lisible par tout le monde** : il s'ouvre dans VS Code, Excel ou GitHub, sans écrire de code. Pour une petite table, Parquet ne ferait presque rien gagner.
+- **Parquet compresse les données** : c'est utile pour les paroles et les vecteurs, car GitHub refuse les fichiers de plus de 100 Mo.
+- **Parquet garde les textes vides** : dans un CSV, un texte vide est relu comme une valeur manquante. Or nos scripts reconnaissent un instrumental à son texte vide : avec un CSV, ils le prendraient pour une chanson.
+- **On ne perd rien en lisibilité** : des paroles sur plusieurs lignes, ou 1 000 colonnes de nombres, ne se lisent pas à l'œil dans un CSV.
+
+Les données collectées sur ListenBrainz et Wikipédia existent dans les deux formats.
 
 Ce README décrit les étapes existantes et les expériences prévues. Les expériences seront documentées après leur validation.

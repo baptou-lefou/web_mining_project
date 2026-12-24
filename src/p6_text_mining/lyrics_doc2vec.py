@@ -17,7 +17,8 @@ Besoins :
   3. save_vectors() : enregistre les vecteurs de tous les morceaux.
 
 Pas de fuite vers le test : le modèle est appris sur le train seulement. Dans une validation
-croisée, il faudra appeler learn_doc2vec() sur la partie entraînement de chaque pli.
+croisée, l'expérience baseline_vs_lyrics_doc2vec.py rappelle learn_doc2vec() sur la partie
+entraînement de chaque pli.
 
 Sortie :
   - data/6_text_mining/lyrics_doc2vec.parquet : track_id + les colonnes doc2vec_0, doc2vec_1...
