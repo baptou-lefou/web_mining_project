@@ -1,6 +1,6 @@
 # Web Mining Project — Prédiction de la danceability
 
-Projet de Web Mining réalisé par Baptiste et Martin.
+Projet de Web Mining réalisé par Baptiste, Jean et Martin.
 
 ## 1. Objectif
 
@@ -17,9 +17,9 @@ La variable cible est `danceability`. Les autres variables audio calculées par 
 | 3. Scraping | Collecter les paroles (LRCLIB), les métadonnées et relations des artistes (ListenBrainz, MusicBrainz) et leurs pages Wikipédia. | Réalisé |
 | 4. Jeu commun | Garder les 23 690 morceaux présents dans toutes les sources et fixer le découpage train / test. | Réalisé |
 | 5. Variables | Calculer des métriques directement sur les données collectées (paroles : volume, répétition, sentiment, rythme…). | Paroles réalisées |
-| 6. Text Mining | Préparer les textes, puis les transformer en variables explicatives (paroles, biographies Wikipédia). | Paroles : prétraitement, TF-IDF, Doc2Vec et BERT réalisés |
+| 6. Text Mining | Préparer les textes, puis les transformer en variables explicatives (paroles, biographies Wikipédia). | Paroles : prétraitement, TF-IDF, Doc2Vec, BERT et BERT fine-tuné réalisés. Biographies : BERT réalisé |
 | 7. Link Analysis | Construire les graphes de relations et calculer des indicateurs de réseau. | À réaliser |
-| 8. Expériences | Entraîner la baseline (durée, genre Spotify, caractère explicite), puis lui comparer les modèles enrichis selon le même protocole. | Baseline, apport des variables des paroles, du TF-IDF, de Doc2Vec et de BERT réalisés |
+| 8. Expériences | Entraîner la baseline (durée, genre Spotify, caractère explicite), puis lui comparer les modèles enrichis selon le même protocole. | Réalisé pour les paroles et les biographies, seules puis réunies dans un modèle complet : [tous les résultats en un tableau](results/8_experiments/README.md). Link Analysis à venir |
 
 Ces numéros sont ceux des dossiers de `src/`, `data/` et `results/`.
 
@@ -81,7 +81,7 @@ Le Link Analysis vise à distinguer les relations ListenBrainz (artistes similai
 
 Expériences proposées : baseline seule, baseline + métadonnées Wikipédia, baseline + texte, baseline + réseau, puis combinaison des enrichissements. Les expériences devront conserver la même population de test et la même séparation groupée ; les données manquantes seront gérées explicitement. Les transformations apprises (vocabulaire, imputations, etc.) seront ajustées uniquement sur le train de chaque pli. Le périmètre de construction du graphe devra être explicité pour éviter de confondre une évaluation inductive avec une évaluation transductive.
 
-Les deux premières expériences Wikipédia (métadonnées et biographies) ont été retirées : elles portaient sur l'ancienne population de 81 186 morceaux. Leur code et leurs résultats restent dans l'historique Git.
+Les deux premières expériences Wikipédia (métadonnées et biographies) ont été retirées : elles portaient sur l'ancienne population de 81 186 morceaux. Leur code et leurs résultats restent dans l'historique Git. Les biographies sont maintenant analysées avec BERT sur le jeu commun : voir [le text mining des biographies](results/6_text_mining/biographies/README.md).
 
 ## 7. Reproduire le projet
 
@@ -112,14 +112,15 @@ src/
   p3_scraping/                  # collectes : lrclib, listenbrainz, wikipedia
   p4_common_dataset/            # tri des paroles, morceaux communs à toutes les sources, train / test
   p5_features/                  # variables tirées directement des données (métriques des paroles)
-  p6_text_mining/               # préparation des textes, vecteurs TF-IDF, Doc2Vec et BERT (paroles)
+  p6_text_mining/               # préparation des textes, vecteurs TF-IDF, Doc2Vec et BERT, fine-tuning de BERT (paroles)
   p7_link_analysis/             # graphe d'artistes (à venir)
   p8_experiments/               # baseline et expériences enrichies
   outils/                       # configuration, modèles et fonctions communes
 scripts/                       # tests des API, lancés une fois (hors pipeline)
 data/                          # 1_raw, 2_clean, 3_scraped, 4_common_dataset, 5_features, 6_text_mining
 results/                       # même numérotation que src/
-rapport/                       # rapport LaTeX
+rapport_MLSMM2153_group_x.pdf  # rapport (seul le PDF est dans Git, pas les fichiers LaTeX)
+Enonce - Projet Web Mining*.pdf  # énoncé du projet
 pyproject.toml                 # dépendances Python
 uv.lock                        # versions des dépendances
 ```
@@ -140,4 +141,4 @@ Les fichiers de `data/` utilisent deux formats, selon ce qu'ils contiennent :
 
 Les données collectées sur ListenBrainz et Wikipédia existent dans les deux formats.
 
-Ce README décrit les étapes existantes et les expériences prévues. Les expériences seront documentées après leur validation.
+Les expériences réalisées sont documentées dans le [README de la partie 8](results/8_experiments/README.md).

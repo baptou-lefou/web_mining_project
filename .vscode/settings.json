@@ -1,4 +1,16 @@
 {
     "python-envs.defaultEnvManager": "ms-python.python:venv",
-    "latex-workshop.view.pdf.tab.editorGroup" : "right"
+    "latex-workshop.view.pdf.tab.editorGroup" : "right",
+
+    // Rapport : à chaque enregistrement d'un fichier .tex, VS Code compile le rapport,
+    // puis copie le PDF à la racine du projet (le dossier rapport/ est ignoré par Git)
+    "latex-workshop.latex.build.enableMagicComments": false,
+    "latex-workshop.latex.tools": [
+        {"name": "pdflatex", "command": "pdflatex", "args": ["-synctex=1", "-interaction=nonstopmode", "-file-line-error", "%DOC%"]},
+        {"name": "biber", "command": "biber", "args": ["%DOCFILE%"]},
+        {"name": "copie du PDF", "command": "cmd", "args": ["/c", "copy", "/y", "%DOCFILE%.pdf", ".."]}
+    ],
+    "latex-workshop.latex.recipes": [
+        {"name": "rapport", "tools": ["pdflatex", "biber", "pdflatex", "pdflatex", "copie du PDF"]}
+    ]
 }

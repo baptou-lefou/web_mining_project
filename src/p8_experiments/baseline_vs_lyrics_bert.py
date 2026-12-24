@@ -26,7 +26,7 @@ que de ses propres paroles. Il est donc le même dans tous les plis.
 Sorties dans results/8_experiments/baseline_vs_lyrics_bert/ :
   performances.csv     une ligne par modèle : CV, test, gains par rapport à son modèle de référence
   fold_scores.csv      les scores de chaque modèle sur chaque pli
-  figures/             RMSE des quatre modèles, pli par pli
+  figures/             la RMSE de chaque modèle, en CV et sur le test
 interpretation.md (même dossier) est écrit à la main à partir de ces CSV : à relire si on relance.
 """
 import sys
@@ -44,8 +44,8 @@ from p8_experiments.comparison import fit_and_score, make_pairs, save_comparison
 PART_TITLE = "PARTIE 8 : BASELINE + BERT DES PAROLES"
 OUT_DIR = config.EXPERIMENTS_DIR / "baseline_vs_lyrics_bert"
 
-BERT_NAME = "C. Baseline + BERT"
-ALL_BERT_NAME = "D. Baseline + 12 variables + BERT"
+BERT_NAME = "C. Baseline + BERT paroles"
+ALL_BERT_NAME = "D. Baseline + 12 variables + BERT paroles"
 # Modèle -> modèle de référence : les mêmes variables, sans celles dont on mesure l'apport
 REFERENCES = {BASELINE_NAME: None, ALL_NAME: BASELINE_NAME,
               BERT_NAME: BASELINE_NAME, ALL_BERT_NAME: ALL_NAME}

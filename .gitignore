@@ -4,8 +4,14 @@ __pycache__/
 .ipynb_checkpoints/
 
 # Données 
-# Seul fichier refusé par GitHub (287 Mo, maximum 100 Mo). La même table est dans parquet/
+# Fichiers refusés par GitHub (maximum 100 Mo)
+# Relations ListenBrainz (287 Mo) : la même table est dans parquet/
 data/3_scraped/listenbrainz/artist_relationships.csv
+# BERT fine-tuné (environ 600 Mo) : gardé seulement sur le PC qui l'a entraîné
+data/6_text_mining/bert_finetuned_model/
+
+# Rapport : les fichiers LaTeX restent sur le PC, seul le PDF (à la racine du projet) est sur GitHub
+rapport/
 
 # Clés d'API (jamais sur GitHub)
 api_keys.txt

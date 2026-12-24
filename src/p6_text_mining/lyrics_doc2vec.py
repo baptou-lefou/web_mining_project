@@ -1,4 +1,4 @@
-"""Partie 6, script 3 sur 4 : vecteurs Doc2Vec des paroles (liste de mots -> petit vecteur appris).
+"""Partie 6, script 3 sur 5 : vecteurs Doc2Vec des paroles (liste de mots -> petit vecteur appris).
 
 Rôle : transformer les lemmes de chaque chanson en un vecteur court (exercice 8a du cours).
 Le TF-IDF compte les mots. Doc2Vec est un petit réseau de neurones : il apprend un vecteur par

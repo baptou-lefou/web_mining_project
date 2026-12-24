@@ -10,14 +10,14 @@ Le vecteur BERT est réduit de **768 à 256 dimensions**, pour limiter le surapp
 |---|---:|---:|---:|---:|---:|
 | A. Baseline | 0,1326 | 0,1053 | 0,399 | 0,1359 | 0,377 |
 | **B. Baseline + 12 variables** | **0,1248** | **0,0994** | **0,467** | **0,1274** | **0,453** |
-| C. Baseline + BERT | 0,1263 | 0,1010 | 0,455 | 0,1299 | 0,431 |
-| D. Baseline + 12 variables + BERT | 0,1247 | 0,0995 | 0,469 | 0,1272 | 0,455 |
+| C. Baseline + BERT paroles | 0,1263 | 0,1010 | 0,455 | 0,1299 | 0,431 |
+| D. Baseline + 12 variables + BERT paroles | 0,1247 | 0,0995 | 0,469 | 0,1272 | 0,455 |
 
 ## 1. BERT aide-t-il à prédire la danceability ? (C contre A)
 
 **Oui, et le gain est stable.**
 
-| Mesure | Baseline (A) | + BERT (C) | Gain | Plis améliorés |
+| Mesure | Baseline (A) | + BERT paroles (C) | Gain | Plis améliorés |
 |---|---:|---:|---:|---:|
 | RMSE en CV | 0,1326 | **0,1263** | 0,0063 (−4,7 %) | 5 / 5 |
 | MAE en CV | 0,1053 | **0,1010** | 0,0044 (−4,2 %) | 5 / 5 |
@@ -35,7 +35,7 @@ Un morceau instrumental n'a pas de paroles : ses 256 cases sont vides. XGBoost t
 | Ajout à la baseline | RMSE en CV | Gain | Plis améliorés |
 |---|---:|---:|---:|
 | `is_instrumental` seule | 0,1302 | 0,0024 | 5 / 5 |
-| BERT (256 nombres) | 0,1263 | 0,0063 | 5 / 5 |
+| BERT paroles (256 nombres) | 0,1263 | 0,0063 | 5 / 5 |
 
 - **Plus d'un tiers du gain** de BERT (38 %) correspond à ce que donne déjà `is_instrumental`.
 - **Le reste vient bien des paroles** : BERT fait mieux que `is_instrumental` de 0,0039, sur les 5 plis.
@@ -44,7 +44,7 @@ Un morceau instrumental n'a pas de paroles : ses 256 cases sont vides. XGBoost t
 
 **Oui s'il est seul avec la baseline, non une fois les 12 variables présentes.**
 
-| RMSE en CV | TF-IDF (1 000 colonnes) | Doc2Vec (50 colonnes) | BERT (256 colonnes) |
+| RMSE en CV | TF-IDF (1 000 colonnes) | Doc2Vec (50 colonnes) | BERT paroles (256 colonnes) |
 |---|---:|---:|---:|
 | Ajouté à la baseline (C) | 0,1281 | 0,1273 | **0,1263** |
 | Ajouté à la baseline + 12 variables (D) | 0,1250 | **0,1241** | 0,1247 |
@@ -62,7 +62,7 @@ Un morceau instrumental n'a pas de paroles : ses 256 cases sont vides. XGBoost t
 
 **Non, le résultat n'est pas concluant.**
 
-| Mesure | + 12 variables (B) | + 12 variables + BERT (D) | Gain | Plis améliorés |
+| Mesure | + 12 variables (B) | + 12 variables + BERT paroles (D) | Gain | Plis améliorés |
 |---|---:|---:|---:|---:|
 | RMSE en CV | 0,1248 | 0,1247 | 0,0001 (−0,1 %) | 3 / 5 |
 | MAE en CV | 0,0994 | 0,0995 | −0,0001 | 1 / 5 |
@@ -82,13 +82,13 @@ Un morceau instrumental n'a pas de paroles : ses 256 cases sont vides. XGBoost t
 
 **Dans cette expérience, le modèle B (baseline + 12 variables).** La RMSE de D est à peine plus basse, sur 3 plis seulement, et sa MAE n'est pas meilleure. À performance égale, on garde le modèle le plus simple : 15 variables au lieu de 271.
 
-Toutes expériences confondues, le meilleur modèle à ce stade est **la baseline + les 12 variables + Doc2Vec** (RMSE de 0,1241 en CV).
+Parmi les trois représentations des paroles (TF-IDF, Doc2Vec et BERT), le meilleur modèle est **la baseline + les 12 variables + Doc2Vec** (RMSE de 0,1241 en CV). Une [autre expérience](../baseline_vs_lyrics_pca/interpretation.md) réduit les 256 nombres de BERT avec une PCA : le gain sur les 12 variables reste trop irrégulier pour conclure.
 
 ## 7. Limites
 
 - **Hyperparamètres réglés pour la baseline**, qui n'a que 3 variables. Avec 256 colonnes de plus, un nouveau réglage pourrait donner un autre résultat.
 - **256 dimensions sur 768** : le script ne teste pas le vecteur complet.
-- **BERT n'est pas adapté à notre tâche** : il a été entraîné sur des textes courants, pas sur des paroles, et jamais pour prédire la danceability. Un fine-tuning pourrait donner un autre résultat.
+- **BERT n'est pas adapté à notre tâche** : il a été entraîné sur des textes courants, pas sur des paroles, et jamais pour prédire la danceability. Le fine-tuning est mesuré dans une [autre expérience](../baseline_vs_lyrics_bert_finetuned/interpretation.md).
 - **5 plis seulement.** « Stable » est une règle de lecture, pas un test statistique.
 - **Prédiction, pas causalité.** Un sens fréquent dans les morceaux dansants ne rend pas un morceau dansant.
 - **Jeu commun** : les résultats valent pour des morceaux anglophones ou instrumentaux, d'artistes présents sur Wikipédia.

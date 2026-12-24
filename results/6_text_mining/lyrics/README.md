@@ -1,8 +1,8 @@
 # Partie 6 : text mining des paroles
 
-> **En bref** : un modèle ne lit pas du texte, seulement des nombres. Cette partie transforme les paroles de chaque chanson en un vecteur, de trois façons différentes. Le **TF-IDF** donne 1 000 poids, un par mot. **Doc2Vec** donne 50 nombres appris par un petit réseau de neurones. Ces deux méthodes partent de mots propres, préparés par le **prétraitement**. **BERT** lit directement les phrases et donne 256 nombres.
+> **En bref** : un modèle ne lit pas du texte, seulement des nombres. Cette partie transforme les paroles de chaque chanson en un vecteur, de trois façons différentes, puis essaie d'aller plus loin avec BERT. Le **TF-IDF** donne 1 000 poids, un par mot. **Doc2Vec** donne 50 nombres appris par un petit réseau de neurones. Ces deux méthodes partent de mots propres, préparés par le **prétraitement**. **BERT** lit directement les phrases et donne 256 nombres. Enfin, un **BERT fine-tuné** sur nos chansons donne un seul nombre : la danceability qu'il devine à partir des paroles. Pour que ce nombre soit honnête, il est calculé par [cross-fitting](#le-cross-fitting--pourquoi-6-bert-).
 
-## Les quatre scripts et leur rôle
+## Les cinq scripts et leur rôle
 
 | Script | Rôle | Entrée | Sortie, par morceau | Cours | Durée |
 |---|---|---|---|---|---|
@@ -10,6 +10,7 @@
 | 2. `lyrics_tfidf.py` | Compter les mots importants | Les mots propres | `lyrics_tfidf.parquet` : 1 000 nombres, un par mot | Exercice 7 | 15 s |
 | 3. `lyrics_doc2vec.py` | Apprendre un résumé chiffré du texte | Les mots propres | `lyrics_doc2vec.parquet` : 50 nombres | Exercice 8a | 2 min |
 | 4. `lyrics_bert.py` | Résumer le sens des phrases | Les paroles brutes | `lyrics_bert.parquet` : 256 nombres | Exercice 8b | 7 min avec une carte graphique |
+| 5. `lyrics_bert_finetuned.py` | Entraîner BERT à prédire la danceability | Les paroles brutes et la danceability | `lyrics_bert_finetuned.parquet` : 1 nombre | Notebook `3_fine_tuning`, plus le cross-fitting | 2 h avec une carte graphique (obligatoire) |
 
 Chaque script se lance avec `uv run python src/p6_text_mining/<script>`, et les sorties vont dans `data/6_text_mining/`.
 
@@ -17,9 +18,10 @@ Chaque script se lance avec `uv run python src/p6_text_mining/<script>`, et les 
 - le prétraitement donne `dance oh` ;
 - le TF-IDF donne un nombre positif pour `tfidf_dance` et `tfidf_oh`, et 0 pour les 998 autres mots ;
 - Doc2Vec donne 50 nombres, calculés à partir de `dance oh` ;
-- BERT donne 256 nombres, calculés à partir de la phrase entière.
+- BERT donne 256 nombres, calculés à partir de la phrase entière ;
+- le BERT fine-tuné lit la même phrase et donne un seul nombre : la danceability qu'il devine.
 
-Le prétraitement est séparé parce qu'il sert au TF-IDF et à Doc2Vec : on peut les recalculer sans tout renettoyer. Les quatre scripts portent sur les 23 690 morceaux du jeu commun : 20 732 chantés et 2 958 instrumentaux, sans texte.
+Le prétraitement est séparé parce qu'il sert au TF-IDF et à Doc2Vec : on peut les recalculer sans tout renettoyer. Les cinq scripts portent sur les 23 690 morceaux du jeu commun : 20 732 chantés et 2 958 instrumentaux, sans texte.
 
 ### Quels fichiers peut-on relire dans une validation croisée ?
 
@@ -29,10 +31,11 @@ Le prétraitement est séparé parce qu'il sert au TF-IDF et à Doc2Vec : on peu
 | `lyrics_tfidf.parquet` | **non** | Les 1 000 mots et leurs IDF sont appris sur tout le train |
 | `lyrics_doc2vec.parquet` | **non** | Le réseau de neurones est appris sur tout le train |
 | `lyrics_bert.parquet` | oui | Le modèle est déjà entraîné : il n'apprend rien sur nos chansons |
+| `lyrics_bert_finetuned.parquet` | oui | Chaque chanson a été prédite par un BERT qui ne l'a jamais vue ([explication](#le-cross-fitting--pourquoi-6-bert-)) |
 
 **Pourquoi ne pas prendre seulement les lignes du pli ?** Parce que les nombres eux-mêmes ont été calculés avec tout le train, donc aussi avec les chansons qu'on veut évaluer. C'est comme des notes exprimées en écart à la moyenne de la classe : si on retire 5 élèves du tableau, leurs notes ont quand même compté dans la moyenne.
 
-**Ce qu'on fait à la place** : les expériences de la partie 8 relisent les mots propres, puis réapprennent la méthode sur la partie entraînement de chaque pli : `learn_tfidf()` dans `baseline_vs_lyrics_tfidf.py`, `learn_doc2vec()` dans `baseline_vs_lyrics_doc2vec.py`. Elles ne lisent donc jamais `lyrics_tfidf.parquet` ni `lyrics_doc2vec.parquet`. Ces deux fichiers servent à explorer les vecteurs, par exemple pour voir les mots importants d'une chanson. Pour BERT, `baseline_vs_lyrics_bert.py` relit directement `lyrics_bert.parquet`.
+**Ce qu'on fait à la place** : les expériences de la partie 8 relisent les mots propres, puis réapprennent la méthode sur la partie entraînement de chaque pli : `learn_tfidf()` dans `baseline_vs_lyrics_tfidf.py`, `learn_doc2vec()` dans `baseline_vs_lyrics_doc2vec.py`. Elles ne lisent donc jamais `lyrics_tfidf.parquet` ni `lyrics_doc2vec.parquet`. Ces deux fichiers servent à explorer les vecteurs, par exemple pour voir les mots importants d'une chanson. Pour BERT, `baseline_vs_lyrics_bert.py` relit directement `lyrics_bert.parquet`, et `baseline_vs_lyrics_bert_finetuned.py` relit `lyrics_bert_finetuned.parquet`. Quand on réduit un vecteur avec une PCA (`baseline_vs_lyrics_pca.py`), la PCA apprend elle aussi sur les chansons : elle est refaite dans chaque pli.
 
 ---
 
@@ -143,6 +146,15 @@ Un unigramme est un mot seul (« let »), un bigramme une suite de deux mots («
 
 C'est un choix raisonné : le code ne compare pas les deux versions.
 
+### Pourquoi ne pas réduire les 1 000 colonnes avec une PCA ?
+
+Une **PCA** (analyse en composantes principales) résume beaucoup de colonnes en quelques-unes, appelées composantes. On ne l'utilise pas sur le TF-IDF, pour deux raisons :
+
+1. **Une colonne du TF-IDF a un sens : c'est un mot.** XGBoost coupe sur une colonne à la fois. Il peut donc poser une question simple, comme « la chanson contient-elle le mot *dance* ? ». Une composante mélange les 1 000 mots, et cette question n'est plus possible. [Grinsztajn et al. (2022)](https://arxiv.org/abs/2207.08815) le montrent sur d'autres données : quand on mélange les colonnes entre elles, les modèles à base d'arbres perdent leur avantage.
+2. **La PCA commence par centrer les données.** Les zéros du TF-IDF (« ce mot est absent ») deviennent alors d'autres nombres. Pour réduire un TF-IDF, la [documentation de scikit-learn](https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.TruncatedSVD.html) présente une autre méthode, qui ne centre pas : la SVD tronquée, aussi appelée LSA.
+
+C'est un choix raisonné : le code ne teste pas la PCA sur le TF-IDF. Les colonnes de Doc2Vec et de BERT, elles, n'ont aucun sens prises une par une. Pour ces deux vecteurs, la PCA est testée dans la [partie 8](../../8_experiments/README.md) (`baseline_vs_lyrics_pca`).
+
 ---
 
 ## Script 3 : Doc2Vec
@@ -233,7 +245,7 @@ Le modèle décrit chaque chanson avec 768 nombres. On ne garde que les **256 pr
 2. **On perd peu.** Dans les [tests de ses auteurs](https://huggingface.co/nomic-ai/modernbert-embed-base), le score moyen passe de 62,6 avec 768 dimensions à 61,2 avec 256.
 3. **Moins de colonnes, moins de surapprentissage.** Le train compte 18 952 morceaux. Avec 768 colonnes, cela fait 25 morceaux par colonne, contre 74 avec 256. Le modèle a donc moins d'occasions de retenir des détails propres au train, et il s'entraîne plus vite.
 4. **C'est cohérent avec Doc2Vec.** Dans nos expériences (partie 8), Doc2Vec fait mieux que le TF-IDF avec 50 nombres au lieu de 1 000 colonnes : un vecteur court peut suffire. Avec 256 dimensions, BERT est aussi plus proche de la taille de Doc2Vec, ce qui rend leur comparaison plus juste.
-5. **Aucune fuite possible.** On garde simplement les premiers nombres : rien n'est appris sur nos données. Une ACP réduirait aussi la taille, mais il faudrait la réapprendre dans chaque pli.
+5. **Aucune fuite possible.** On garde simplement les premiers nombres : rien n'est appris sur nos données. Une PCA réduit aussi la taille, mais elle apprend sur les chansons : il faut la refaire dans chaque pli. C'est ce que fait l'expérience `baseline_vs_lyrics_pca` de la [partie 8](../../8_experiments/README.md), pour voir si réduire encore ces 256 nombres aide.
 6. **Un fichier trois fois plus petit**, donc plus facile à partager sur GitHub.
 
 **Ce que dit la littérature** sur la taille des vecteurs :
@@ -241,7 +253,7 @@ Le modèle décrit chaque chanson avec 768 nombres. On ne garde que les **256 pr
 | Article | Résultat |
 |---|---|
 | [Yin et Shen, 2018](https://arxiv.org/abs/1812.04224) | Pour des vecteurs de mots, il existe une taille optimale. C'est un compromis : trop peu de dimensions perd de l'information (biais), trop de dimensions ajoute du bruit (variance, la part de l'erreur liée au surapprentissage) |
-| [Raunak, 2017](https://arxiv.org/abs/1708.03629) | Réduire de moitié des vecteurs de mots, avec une ACP suivie d'une correction, donne des résultats similaires et le plus souvent meilleurs |
+| [Raunak, 2017](https://arxiv.org/abs/1708.03629) | Réduire de moitié des vecteurs de mots, avec une PCA suivie d'une correction, donne des résultats similaires et le plus souvent meilleurs |
 | [Kusupati et al., 2022](https://arxiv.org/abs/2205.13147) | La méthode *Matryoshka* permet des vecteurs jusqu'à 14 fois plus courts sans perdre en précision, pour classer des images |
 
 Ces articles ne portent pas sur des paroles de chansons : ils justifient l'idée de réduire, pas le nombre exact de 256.
@@ -251,6 +263,120 @@ Après la coupe, chaque vecteur est ramené à une longueur de 1 (`normalize_emb
 **À ne pas confondre** : les 256 **tokens** du modèle du cours limitent le texte lu, alors que nos 256 **dimensions** sont la taille du résultat. ModernBERT lit toute la chanson, puis la résume en 256 nombres.
 
 C'est un choix raisonné : le code ne compare pas 256 et 768 dimensions. Réduire ne rend pas le calcul de BERT plus rapide, car la coupe se fait à la fin.
+
+---
+
+## Script 5 : BERT fine-tuné
+
+**L'idée** : dans le script 4, BERT ne sait pas ce qu'est la danceability. Ici, on continue son entraînement sur nos chansons : c'est le **fine-tuning**. BERT lit des paroles, devine la danceability, on mesure son erreur, on le corrige un peu, et on recommence. Chaque chanson est ensuite résumée par **un seul nombre** : la danceability que BERT devine en lisant ses paroles (`bert_finetuned`).
+
+| Fonction | Rôle |
+|---|---|
+| `load_songs` | Lit les paroles et la danceability, et coupe chaque texte en tokens |
+| `make_batches` | Regroupe les chansons par lots de 16, de longueur proche (moins quand elles sont longues) |
+| `read_batch` | Fait lire un lot à BERT, qui renvoie un nombre par chanson |
+| `predict` | Fait deviner à BERT la danceability de chansons, sans le corriger |
+| `train_bert` | Fine-tune un BERT, et garde son meilleur passage |
+| `load_previous` | Relit les résultats déjà enregistrés, pour reprendre un calcul interrompu |
+| `finetune_all` | Entraîne les 6 BERT l'un après l'autre, et enregistre les prédictions |
+
+### Le cross-fitting : pourquoi 6 BERT ?
+
+**Le cross-fitting** consiste à entraîner plusieurs fois le même modèle, pour que chaque chanson reçoive son score d'un BERT **qui ne l'a jamais vue**.
+
+#### Le problème, avec un seul BERT
+
+XGBoost a besoin du score de toutes les chansons, y compris celles du train, puisque c'est sur elles qu'il apprend. Or un BERT entraîné sur tout le train connaît déjà la danceability de ces chansons : il les devine trop bien. Nos courbes le montrent. Au troisième passage, BERT se trompe en moyenne de 0,118 sur les chansons qu'il apprend, contre 0,136 sur celles mises de côté.
+
+Cela crée deux problèmes :
+- **XGBoost ferait trop confiance à BERT.** Il apprendrait avec un BERT qui se trompe peu, alors que BERT se trompe plus sur des chansons nouvelles ;
+- **La validation croisée serait trop optimiste.** XGBoost n'a pas vu le pli évalué, mais BERT, si. Son score contient donc déjà un peu la réponse.
+
+C'est comme un élève qui révise avec les corrigés : sa note sur ces exercices ne dit pas son vrai niveau. Il faut lui donner des exercices qu'il n'a jamais vus.
+
+#### La solution, en un schéma
+
+![Schéma du cross-fitting : chaque BERT devine le groupe de chansons qu'il n'a pas appris](cross_fitting.png)
+
+1. Le train est coupé en 5 plis, groupés par artiste. Ce sont exactement ceux de la validation croisée de la partie 8.
+2. **BERT 1 à 5** : chacun s'entraîne sur 4 plis, puis devine la danceability des chansons du pli qui manque (la case bleue).
+3. **BERT 6** s'entraîne sur tout le train, puis devine le test.
+4. On met ces prédictions bout à bout : c'est la dernière ligne du schéma. Chaque chanson a donc **un seul score**, donné par un seul BERT. On ne fait pas de moyenne, et on ne choisit pas « le meilleur » BERT.
+
+**Un exemple** : « Rolling in the Deep », d'Adele, est dans le pli 4. Son score vient donc du BERT 4, qui n'a lu aucune chanson d'Adele. Il devine 0,56, et la vraie danceability est de 0,73.
+
+#### Ce que ça change
+
+| | Avec un seul BERT | Avec le cross-fitting |
+|---|---|---|
+| Score d'une chanson du train | Donné par un BERT qui connaît déjà la réponse | Donné par un BERT qui n'a jamais vu la chanson |
+| Score d'une chanson du test | Donné par un BERT qui n'a jamais vu la chanson | Pareil |
+| Ce que XGBoost apprend | À trop croire BERT | À quel point BERT se trompe vraiment |
+| Validation croisée | Trop optimiste | Honnête : on peut comparer ce texte aux autres |
+| Prix à payer | 1 entraînement | 6 entraînements, environ 2 heures |
+
+**Est-ce que ça marche ?** Oui : BERT se trompe autant sur le train (0,1334 en moyenne sur les cinq plis) que sur le test (0,1329). XGBoost apprend donc avec des scores aussi fiables que ceux qu'il recevra sur le test.
+
+**Et dans le cours ?** Le notebook `3_fine_tuning` entraîne BERT une seule fois sur le train, puis mesure le résultat sur le test. C'est honnête aussi, car le test reste nouveau. Mais on n'a alors pas de validation croisée fiable, et on en a besoin ici : elle sert à comparer les textes entre eux sans regarder le test.
+
+**Le vocabulaire** : donner les prédictions d'un modèle à un autre modèle s'appelle le *stacking*. Le *cross-fitting* est la façon de calculer ces prédictions sans tricher. [Chernozhukov et al. (2016)](https://arxiv.org/abs/1608.00060) appellent ainsi le découpage en plis qu'ils utilisent pour éviter le surapprentissage.
+
+**À la fin, il reste un seul modèle : le BERT 6**, enregistré dans `data/6_text_mining/bert_finetuned_model/`. Il est trop gros pour GitHub (environ 600 Mo), donc il reste sur le PC qui l'a entraîné. Les cinq autres ne servent qu'à préparer la colonne, et ne sont pas gardés.
+
+### Pourquoi donner un score à XGBoost, et pas le nouveau vecteur ?
+
+Le fine-tuning modifie aussi le vecteur que BERT produit pour chaque chanson. On aurait pu donner ce nouveau vecteur à XGBoost, comme dans le script 4. On ne l'a pas fait, pour trois raisons :
+
+1. **Les vecteurs de BERT différents ne se mélangent pas.** Chaque BERT s'entraîne sur d'autres chansons, donc il range l'information à sa façon : la 12e case n'a pas le même sens d'un BERT à l'autre. Mis dans une même table, ces vecteurs n'auraient pas de sens commun. La danceability prédite, elle, a le même sens pour les six. Dans le cours, on donne bien le vecteur, mais il vient d'un seul BERT.
+2. **Un seul BERT pour toutes les chansons ne serait pas honnête.** Ses vecteurs seraient comparables, mais il aurait déjà vu la danceability de tout le train. Ses vecteurs y contiendraient une partie de la réponse : XGBoost leur ferait trop confiance, et la validation croisée serait faussée.
+3. **Un nombre résume déjà ce que BERT a appris.** Le fine-tuning ne lui apprend qu'une chose : prédire la danceability. Une colonne au lieu de 256, c'est aussi moins de risque de surapprentissage, et un résultat facile à lire.
+
+**La littérature va dans ce sens.** [Shi et al. (2021)](https://arxiv.org/abs/2111.02705) comparent plusieurs façons de combiner un modèle de langue et des modèles de tableaux, sur 18 jeux de données (score moyen, plus haut = mieux) :
+
+| Ce qu'on donne au modèle de tableaux | Score moyen |
+|---|---:|
+| Le vecteur d'un modèle non fine-tuné (notre script 4) | 0,593 |
+| Le vecteur d'un modèle fine-tuné | 0,638 |
+| Les prédictions d'un modèle fine-tuné (*stacking*, l'idée de notre script 5) | 0,684 |
+
+Ces chiffres sont à lire avec prudence : leurs données sont différentes, et leur *stacking* combine aussi un modèle qui lit les colonnes du tableau. Notre code ne teste pas le vecteur fine-tuné.
+
+### Pourquoi ces réglages ?
+
+| Réglage | Valeur | Pourquoi |
+|---|---|---|
+| Vitesse d'apprentissage | 0,00002 | De petites corrections : une vitesse plus grande peut faire oublier à BERT ce qu'il sait de la langue ([Sun et al., 2019](https://arxiv.org/abs/1905.05583)) |
+| Départ progressif | 10 % des corrections | La vitesse monte peu à peu, puis redescend : même réglage que Sun et al. |
+| Passages sur les chansons | 3 au maximum | Les auteurs de BERT conseillent 2 à 4 passages ([Devlin et al., 2019](https://arxiv.org/abs/1810.04805)) |
+| Chansons par lot | 16 | Aussi une valeur conseillée par les auteurs de BERT |
+| Couches figées | 11 sur 22 | Tout entraîner dépasse la mémoire de la carte graphique (6 Go). Avec moins de couches à corriger, BERT risque aussi moins d'apprendre les chansons par cœur |
+| Longueur lue | 8 192 tokens | La limite du modèle : toutes les chansons sont lues en entier, sauf une |
+| Mémoire utilisée | 85 % de la carte au maximum | Au-delà, le surplus passe par la mémoire du PC, et l'entraînement devient beaucoup plus lent |
+
+**Comment choisir le meilleur passage ?** À force de relire les mêmes chansons, BERT finit par les apprendre par cœur. On met donc de côté 10 % des artistes d'entraînement, et on garde le passage où BERT se trompe le moins sur eux. Ces artistes viennent toujours des chansons d'entraînement, **jamais du pli à prédire ni du test**.
+
+### Résultats de BERT seul, sans XGBoost
+
+Chaque BERT est évalué sur les chansons qu'il n'a jamais vues. Pour comparer, la colonne « sans modèle » donne l'erreur si on prédit la même valeur pour toutes les chansons : la danceability moyenne du train.
+
+| BERT | Prédit | Chansons prédites | RMSE | RMSE sans modèle | R² | Passage gardé |
+|---|---|---:|---:|---:|---:|---:|
+| 1 | pli 1 | 3 484 | 0,1343 | 0,1587 | 0,281 | 1 |
+| 2 | pli 2 | 3 073 | 0,1353 | 0,1686 | 0,356 | 3 |
+| 3 | pli 3 | 3 514 | 0,1309 | 0,1672 | 0,382 | 2 |
+| 4 | pli 4 | 3 324 | 0,1298 | 0,1629 | 0,363 | 2 |
+| 5 | pli 5 | 3 203 | 0,1368 | 0,1662 | 0,318 | 1 |
+| **6** | **test** | **4 134** | **0,1329** | **0,1603** | **0,312** | **2** |
+
+- **Les paroles en disent long sur la danceability** : sans connaître le genre ni la durée, BERT explique environ un tiers des différences entre les chansons (R² de 0,28 à 0,38).
+- **Le résultat tient sur le test** : la RMSE y est de 0,1329, contre 0,1334 en moyenne sur les cinq plis.
+- **Trois passages suffisent.** L'erreur d'entraînement baisse à chaque passage (0,139, puis 0,128, puis 0,118 en moyenne), mais l'erreur de validation ne bouge presque plus (0,136, puis 0,135, puis 0,136). BERT commence donc à apprendre les chansons par cœur.
+
+![Erreur de chaque BERT à chaque passage](bert_finetuned_curves.png)
+
+Ce que ce score apporte à XGBoost est mesuré dans la [partie 8](../../8_experiments/README.md).
+
+**Si le calcul s'arrête**, il suffit de relancer le script : les résultats sont enregistrés après chaque BERT, et ceux qui sont déjà faits ne sont pas recalculés. Pour tout refaire, il faut supprimer `lyrics_bert_finetuned.parquet`.
 
 ---
 
@@ -267,6 +393,9 @@ Chaque tableau existe en CSV et en image. Le script 3 n'écrit rien ici, seuleme
 | `vocabulary_reduction` | Nombre de mots différents après chaque étape |
 | `max_features_choice` | Justification des 1 000 mots du TF-IDF |
 | `bert_model_choice` | Justification du modèle BERT : texte ignoré selon la limite de tokens |
+| `bert_finetuned_scores` | Erreur de chacun des 6 BERT fine-tunés sur les chansons qu'il n'a jamais vues |
+| `bert_finetuned_curves` | Erreur de chaque BERT à chaque passage, et passage gardé (tableau et figure) |
+| `cross_fitting.png` | Schéma du cross-fitting : ce que chaque BERT apprend, et ce qu'il devine |
 
 ## Limites
 
@@ -274,4 +403,5 @@ Chaque tableau existe en CSV et en image. Le script 3 n'écrit rien ici, seuleme
 - **TF-IDF : les synonymes sont des colonnes sans lien.** « start » et « begin » n'ont rien en commun.
 - **Doc2Vec : les dimensions ne s'interprètent pas**, et le modèle a besoin de beaucoup de textes pour apprendre des vecteurs fiables.
 - **BERT : les dimensions ne s'interprètent pas non plus**, et le modèle a été entraîné sur des textes courants, pas sur des paroles de chansons.
-- **Les instrumentaux se repèrent tout de suite** (zéros avec le TF-IDF, cases vides avec Doc2Vec et BERT) : une partie de ce qu'apporteront ces vecteurs viendra de là.
+- **Les instrumentaux se repèrent tout de suite** (zéros avec le TF-IDF, cases vides avec Doc2Vec et les deux BERT) : une partie de ce qu'ils apportent vient de là.
+- **BERT fine-tuné : une petite limite reste en validation croisée, même avec le cross-fitting.** Les BERT qui ont prédit les chansons d'entraînement ont appris, entre autres, sur celles du pli évalué. Le test n'est pas concerné. Pour l'éviter, il faudrait refaire des plis dans chaque pli, donc entraîner beaucoup plus de BERT.

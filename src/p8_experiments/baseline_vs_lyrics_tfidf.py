@@ -26,7 +26,7 @@ Ici, le TF-IDF est réappris à chaque fois, sur les morceaux d'entraînement se
 Sorties dans results/8_experiments/baseline_vs_lyrics_tfidf/ :
   performances.csv     une ligne par modèle : CV, test, gains par rapport à son modèle de référence
   fold_scores.csv      les scores de chaque modèle sur chaque pli
-  figures/             RMSE des quatre modèles, pli par pli
+  figures/             la RMSE de chaque modèle, en CV et sur le test
 interpretation.md (même dossier) est écrit à la main à partir de ces CSV : à relire si on relance.
 """
 import sys

@@ -1,4 +1,4 @@
-"""Partie 6, script 1 sur 4 : prétraitement des paroles (texte brut -> liste de mots propres).
+"""Partie 6, script 1 sur 5 : prétraitement des paroles (texte brut -> liste de mots propres).
 
 Rôle : préparer le texte, et rien d'autre. Chaque chanson entre comme un texte brut et ressort
 comme une suite de lemmes (« I'm dancing, oh! » -> « dance oh »).

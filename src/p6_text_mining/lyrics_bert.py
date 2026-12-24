@@ -1,4 +1,4 @@
-"""Partie 6, script 4 sur 4 : vecteurs BERT des paroles (texte brut -> vecteur de sens).
+"""Partie 6, script 4 sur 5 : vecteurs BERT des paroles (texte brut -> vecteur de sens).
 
 Rôle : transformer les paroles de chaque chanson en un vecteur qui résume leur sens (exercice 8b
 du cours). Le TF-IDF et Doc2Vec partent d'une liste de mots. BERT lit les phrases : le sens d'un
@@ -58,7 +58,7 @@ TOKEN_LIMITS = {
 #     valeur prise au hasard. Dans leurs tests, le score moyen passe seulement de 62,6 à 61,2 ;
 #   - le train a 18 952 morceaux : cela fait 74 morceaux par colonne avec 256 dimensions, contre 25
 #     avec 768. Moins de colonnes, c'est moins de risque de surapprentissage et un XGBoost plus rapide ;
-#   - il n'y a rien à apprendre sur nos données. Une ACP réduirait aussi la taille, mais il faudrait
+#   - il n'y a rien à apprendre sur nos données. Une PCA réduirait aussi la taille, mais il faudrait
 #     la réapprendre dans chaque pli pour éviter une fuite.
 # À ne pas confondre avec les 256 tokens du modèle du cours : ici, c'est la taille du vecteur en
 # sortie. Le texte, lui, est lu en entier.

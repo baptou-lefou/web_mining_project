@@ -1,14 +1,61 @@
 # Partie 8 : expériences de modélisation
 
-> **En bref** : on prédit la **danceability** d'un morceau à partir d'un jeu de variables, avec plusieurs modèles réglés en validation croisée, puis on mesure leur erreur sur des morceaux jamais vus. Une **expérience** = un jeu de variables. La baseline n'utilise que les métadonnées Spotify. Les expériences suivantes y ajouteront les variables tirées des données du web (parties 5 à 7), avec **exactement les mêmes morceaux et le même protocole**, pour mesurer ce qu'elles apportent.
+> **En bref** : on prédit la **danceability** d'un morceau à partir d'un jeu de variables, avec plusieurs modèles réglés en validation croisée, puis on mesure leur erreur sur des morceaux jamais vus. Une **expérience** = un jeu de variables. La baseline n'utilise que les métadonnées Spotify. Les expériences suivantes y ajoutent les variables tirées des paroles et des biographies (parties 5 et 6), avec **exactement les mêmes morceaux et le même protocole**, pour mesurer ce qu'elles apportent. **Le meilleur modèle** ajoute à la baseline les 12 variables des paroles et le BERT fine-tuné : par rapport à la baseline seule, l'erreur baisse de 7,1 % en validation croisée et de 8,1 % sur le test.
 
 | | |
 |---|---|
-| **Scripts** | Dans `src/p8_experiments/`, à lancer dans cet ordre : `baseline.py`, `baseline_vs_lyrics_features.py`, puis `baseline_vs_lyrics_tfidf.py`, `baseline_vs_lyrics_doc2vec.py` et `baseline_vs_lyrics_bert.py`. Les modèles sont dans `src/outils/models.py` |
+| **Scripts** | Dans `src/p8_experiments/`, à lancer dans cet ordre : `baseline.py`, `baseline_vs_lyrics_features.py`, puis `baseline_vs_lyrics_tfidf.py`, `baseline_vs_lyrics_doc2vec.py`, `baseline_vs_lyrics_bert.py`, `baseline_vs_lyrics_bert_finetuned.py`, `baseline_vs_lyrics_pca.py`, `baseline_vs_biographies.py`, `baseline_vs_doc2vec_biographies.py`, `baseline_vs_best_texts.py` et enfin `summary.py`, qui réunit tous les résultats. Les modèles sont dans `src/outils/models.py` |
 | **Lancement** | `uv run python src/p8_experiments/baseline.py`, et de même pour les autres |
 | **Besoin** | Le jeu commun à toutes les sources (partie 4). S'il manque, le script s'arrête avec un message qui dit de lancer `p4_common_dataset/common_dataset.py` |
 | **Entrée** | `data/4_common_dataset/common_dataset.csv` (23 690 morceaux, avec leur découpage train / test) |
 | **Sorties** | `results/8_experiments/<expérience>/` et `results/8_experiments/experiments_table.csv` |
+
+---
+
+## Tous les résultats en un tableau
+
+Une ligne = un texte ajouté au modèle. Chaque texte est testé deux fois : avec **la baseline seule** (4 colonnes de gauche), puis avec **la baseline et les 12 variables** des paroles (4 colonnes de droite, « + 12 var. »). La première ligne donne les deux modèles sans texte.
+
+| Texte ajouté | Colonnes | Baseline : RMSE CV | Plis | RMSE test | R² test | + 12 var. : RMSE CV | Plis | RMSE test | R² test |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| aucun | – | 0,1326 | – | 0,1359 | 0,377 | 0,1248 | 5 sur 5 | 0,1274 | 0,453 |
+| TF-IDF | 1 000 | 0,1281 | 5 sur 5 | 0,1314 | 0,418 | 0,1250 | 1 sur 5 | 0,1278 | 0,449 |
+| Doc2Vec | 50 | 0,1273 | 5 sur 5 | 0,1298 | 0,432 | 0,1241 | 5 sur 5 | 0,1263 | 0,462 |
+| Doc2Vec (PCA 90%) | 43 | 0,1270 | 5 sur 5 | 0,1294 | 0,435 | 0,1239 | 5 sur 5 | 0,1261 | 0,464 |
+| Doc2Vec (PCA 80%) | 37 | 0,1269 | 5 sur 5 | 0,1295 | 0,434 | 0,1239 | 5 sur 5 | 0,1261 | 0,464 |
+| BERT paroles | 256 | 0,1263 | 5 sur 5 | 0,1299 | 0,431 | 0,1247 | 3 sur 5 | 0,1272 | 0,455 |
+| BERT paroles (PCA 90%) | 149 | 0,1260 | 5 sur 5 | 0,1295 | 0,435 | 0,1244 | 3 sur 5 | 0,1270 | 0,456 |
+| BERT paroles (PCA 80%) | 106 | 0,1260 | 5 sur 5 | 0,1296 | 0,434 | 0,1245 | 3 sur 5 | 0,1269 | 0,457 |
+| BERT paroles fine-tuné | 1 | **0,1245** | 5 sur 5 | **0,1264** | **0,461** | **0,1232** | 5 sur 5 | **0,1249** | **0,474** |
+| BERT biographie | 256 | 0,1345 | 1 sur 5 | 0,1343 | 0,391 | 0,1284 | 0 sur 5 | 0,1296 | 0,433 |
+| BERT biographie (PCA 90%) | 150 | 0,1328 | 3 sur 5 | 0,1331 | 0,402 | 0,1273 | 1 sur 5 | 0,1278 | 0,449 |
+| BERT biographie (PCA 80%) | 108 | 0,1329 | 3 sur 5 | 0,1319 | 0,413 | 0,1276 | 1 sur 5 | 0,1283 | 0,445 |
+| Doc2Vec (PCA 80%) + BERT biographie (PCA 90%) | 187 | 0,1288 | 4 sur 5 | 0,1280 | 0,448 | 0,1262 | 1 sur 5 | 0,1267 | 0,458 |
+| BERT paroles fine-tuné + BERT biographie (PCA 90%) | 151 | 0,1275 | 5 sur 5 | 0,1277 | 0,450 | 0,1265 | 2 sur 5 | 0,1266 | 0,459 |
+
+**Comment le lire** :
+- **RMSE** : l'erreur typique du modèle, donc plus bas = mieux. Les modèles se comparent sur la **RMSE CV** (validation croisée). Le test sert seulement à confirmer. En gras : le meilleur de chaque colonne.
+- **Plis** : sur combien des 5 plis le texte fait baisser l'erreur, par rapport au même modèle sans ce texte. « 5 sur 5 » veut dire que le gain est régulier. Sur la première ligne, ce sont les 12 variables que l'on compare à la baseline.
+- **Colonnes** : le nombre de colonnes que le texte donne à XGBoost.
+- **BERT paroles** et **BERT paroles fine-tuné** lisent les paroles de la chanson. **BERT biographie** lit la biographie Wikipédia de l'artiste.
+- **Les deux dernières lignes** ajoutent deux textes à la fois, et leurs plis sont comptés par rapport au modèle sans aucun texte. Pour voir l'effet de la biographie, il faut comparer leur RMSE à celle des paroles seules : 0,1262 contre 0,1239 pour Doc2Vec (PCA 80%), et 0,1265 contre 0,1232 pour le BERT fine-tuné, avec les 12 variables.
+
+La même chose en image. Plus la barre est courte, mieux c'est, et les traits en pointillés marquent la RMSE de la baseline :
+
+![RMSE de chaque modèle, sans puis avec les 12 variables](summary/figures/summary.png)
+
+**Attention à l'axe** : il commence à 0,115, et non à 0. Il faut donc comparer les chiffres écrits au bout des barres, pas leurs longueurs.
+
+**Ce qu'il faut retenir** :
+1. **Le meilleur modèle réunit la baseline, les 12 variables et le BERT fine-tuné.** Sa RMSE est de 0,1232 en CV et de 0,1249 sur le test, où il explique 47 % de la variance, contre 38 % pour la baseline.
+2. **Les 12 variables des paroles apportent le plus** : 5,9 % d'erreur en moins à elles seules. Parmi les textes, seul le BERT fine-tuné fait aussi bien (0,1245 contre 0,1248).
+3. **Le BERT fine-tuné est le meilleur texte**, sans comme avec les 12 variables. Les autres méthodes résument les paroles sans savoir à quoi le résumé va servir. Lui a appris à y chercher la danceability.
+4. **Pour les paroles sans fine-tuning, cela dépend du modèle** : BERT est le meilleur s'il est seul avec la baseline, et Doc2Vec est le meilleur en plus des 12 variables. Le TF-IDF, lui, n'apporte plus rien une fois ces variables présentes.
+5. **La PCA ne change presque rien** pour Doc2Vec et BERT, à part retirer des colonnes.
+6. **La biographie n'aide pas.** Une fois les 12 variables présentes, elle augmente l'erreur, même après une PCA. C'est aussi le cas quand on l'ajoute à Doc2Vec ou au BERT fine-tuné.
+7. **À lire avec prudence** : une fois les 12 variables présentes, les gains sont petits. Même le meilleur texte ne fait baisser l'erreur que de 1,3 % en CV. Les hyperparamètres sont ceux de la baseline : un nouveau réglage pourrait changer l'ordre de modèles très proches.
+
+**Script** : `src/p8_experiments/summary.py`, à lancer en dernier (quelques secondes). Il n'entraîne aucun modèle : il relit les scores des expériences décrites plus bas.
 
 ---
 
@@ -41,9 +88,10 @@ Chaque entrée de `FEATURE_SETS` est une expérience, avec deux listes de colonn
 | Expérience | Variables numériques | Variables catégorielles | Modèles entraînés |
 |---|---|---|---|
 | `baseline` | `duration_ms`, `explicit` | `track_genre` (114 genres) | Dummy, Random Forest, XGBoost |
-| *à venir* : enrichissements | les mêmes + des variables collectées | idem | XGBoost seulement, le meilleur de la baseline |
 
-**Ajouter une expérience** revient à ajouter une entrée dans `FEATURE_SETS` : le reste du code ne change pas.
+**Régler un modèle sur un autre jeu de variables** revient à ajouter une entrée dans `FEATURE_SETS` : le reste du code ne change pas. Seul XGBoost, le meilleur de la baseline, est alors entraîné.
+
+Les comparaisons avec les paroles et les biographies ne passent pas par `FEATURE_SETS`. Elles gardent les hyperparamètres de la baseline, et chacune a son propre script, décrit plus bas.
 
 ---
 
@@ -83,7 +131,7 @@ Un exemple, avec l'ajout du TF-IDF aux 12 variables des paroles (RMSE, dans `bas
 
 Avec le pli 1 seulement, on aurait conclu que le TF-IDF aide. Les 5 plis montrent que non. C'est de là que viennent les « 5 sur 5 » et « 1 sur 5 » des tableaux de résultats.
 
-**La règle à respecter** : tout ce qui apprend sur les chansons (TF-IDF, Doc2Vec) doit être réappris dans chaque pli, sans les chansons évaluées. BERT n'est pas concerné : il est déjà entraîné et on ne le modifie pas. Le [README de la partie 6](../6_text_mining/lyrics/README.md) explique quels fichiers on peut relire.
+**La règle à respecter** : tout ce qui apprend sur les chansons (TF-IDF, Doc2Vec, PCA) doit être réappris dans chaque pli, sans les chansons évaluées. BERT n'est pas concerné : il est déjà entraîné et on ne le modifie pas. Le BERT fine-tuné, lui, apprend sur nos chansons : il est réentraîné pour chaque pli, dès la partie 6. C'est le [cross-fitting](../6_text_mining/lyrics/README.md#le-cross-fitting--pourquoi-6-bert-), expliqué là-bas avec un schéma. Le même README dit quels fichiers on peut relire.
 
 ---
 
@@ -194,7 +242,7 @@ Lancement du 23/12/2026, sur le jeu commun (environ 5 minutes sur 12 cœurs).
 - **Modèle retenu : XGBoost**, choisi sur la RMSE en CV. Ses meilleurs hyperparamètres : `learning_rate` 0,039, `max_depth` 5, `min_child_weight` 3, `n_estimators` 666, `subsample` 0,99.
 - Avec les seules métadonnées, il explique environ **38 % de la variance** de la danceability. Son erreur typique est de 0,136, contre 0,172 pour la prédiction naïve (la moyenne), soit 21 % de moins.
 - La RMSE du test est un peu plus élevée que celle de la CV (0,1359 contre 0,1326), un écart un peu plus grand que l'écart-type entre les plis. Dans les deux cas, les artistes évalués n'ont jamais été vus.
-- C'est la référence à battre pour les expériences enrichies : elles utiliseront XGBoost, avec les mêmes plages d'hyperparamètres et les mêmes morceaux.
+- C'est la référence à battre pour les expériences suivantes : elles utilisent XGBoost, avec les hyperparamètres trouvés ici et les mêmes morceaux.
 
 ---
 
@@ -226,21 +274,39 @@ Cette analyse n'ajoute pas de ligne à `experiments_table.csv` : elle ne règle 
 
 ---
 
-## Le protocole commun aux vecteurs de paroles (`comparison.py`)
+## Le protocole commun aux expériences sur les textes (`comparison.py`)
 
-Les expériences sur le TF-IDF, Doc2Vec et BERT utilisent le même fichier, `src/p8_experiments/comparison.py`. Chaque script ne contient que ce qui lui est propre : comment il obtient ses variables. **Tout le reste est identique, donc un écart entre deux modèles vient forcément des variables.**
+Toutes les expériences sur les textes (TF-IDF, Doc2Vec, BERT, BERT fine-tuné, PCA, biographies, et les deux qui réunissent paroles et biographies) utilisent le même fichier, `src/p8_experiments/comparison.py`. Chaque script ne contient que ce qui lui est propre : comment il obtient ses variables. **Tout le reste est identique, donc un écart entre deux modèles vient forcément des variables.**
+
+**La lettre d'un modèle dit ce qu'il contient**, dans tous les tableaux et toutes les figures :
+
+| | Sans texte | Avec un texte |
+|---|---|---|
+| **Baseline seule** | A | C |
+| **Baseline + 12 variables des paroles** | B | D |
+
+Chaque texte est donc testé deux fois : sans les 12 variables (C, comparé à A), puis avec elles (D, comparé à B).
 
 | Fonction | Rôle |
 |---|---|
 | `make_pairs(df)` | Prépare les 6 couples (morceaux d'entraînement, morceaux évalués) : les 5 plis du train, puis le test |
+| `reduce_with_pca(train, evaluated, columns, share)` | Réduit un vecteur avec une PCA apprise sur les morceaux d'entraînement, qui garde la part `share` de la variance |
+| `plot_pca(train, vectors, out_dir)` | Dessine combien de composantes la PCA garde à chaque seuil (`figures/pca_components.png`) |
 | `fit_and_score(train, evaluated, extra_features)` | Entraîne XGBoost avec les hyperparamètres de la baseline, puis calcule la RMSE, la MAE et le R² sur les morceaux évalués |
-| `load_saved_scores()` | Relit les scores des modèles A et B, enregistrés par `baseline_vs_lyrics_features.py` |
+| `score_text(text, train, evaluated, columns)` | Fait les deux modèles d'un texte, C et D, avec `fit_and_score` |
+| `load_saved_scores(names, experiments)` | Relit les scores de modèles déjà mesurés par d'autres expériences, sans les réentraîner |
 | `compare_models(...)` | Calcule la moyenne et l'écart-type des 5 plis, et le gain de chaque modèle par rapport à sa référence |
 | `save_comparison(...)` | Enregistre `performances.csv`, `fold_scores.csv` et la figure, puis affiche les tableaux |
 
-Il reste donc deux fonctions dans chaque script :
-- **obtenir les vecteurs** : `add_tfidf()` et `add_doc2vec()` les calculent avec une méthode réapprise sur les morceaux d'entraînement. `load_vectors()`, pour BERT, relit simplement le fichier de la partie 6 ;
-- **mesurer** : `train_and_score()` entraîne les modèles C et D, puis les mesure sur les morceaux évalués.
+Il reste donc deux choses à faire dans chaque script :
+- **obtenir les vecteurs ou le score** : `add_tfidf()` et `add_doc2vec()` les calculent avec une méthode réapprise sur les morceaux d'entraînement. `load_vectors()`, pour BERT, `load_predictions()`, pour le BERT fine-tuné, et `load_biographies()`, pour les biographies, relisent simplement les fichiers de la partie 6 ;
+- **mesurer** : entraîner les modèles C et D, puis les mesurer sur les morceaux évalués.
+
+**Comment lire la figure de chaque expérience** (`figures/models_rmse.png`) :
+- **Les barres** : la RMSE de chaque modèle, en CV (bleu) et sur le test (gris). Plus la barre est courte, mieux c'est.
+- **Les deux groupes** : la baseline, puis la baseline + les 12 variables. Dans chaque groupe, le modèle « sans texte » vient en premier (modèle A, puis B), suivi du même modèle avec chaque texte (modèles C, puis D).
+- **Les traits en pointillés** : la RMSE de la baseline, un trait par couleur. Une barre qui s'arrête avant le trait de sa couleur fait mieux que la baseline.
+- **L'axe** : il commence à 0,115, et non à 0. Les RMSE vont de 0,123 à 0,136 : sur un axe qui part de 0, toutes les barres auraient presque la même longueur. Il faut donc comparer les chiffres : une barre deux fois plus longue ne veut pas dire une erreur deux fois plus grande.
 
 ---
 
@@ -272,7 +338,7 @@ L'analyse complète est dans [interpretation.md](baseline_vs_lyrics_tfidf/interp
 |---|---|
 | `performances.csv` | Une ligne par modèle : scores en CV et sur le test, gains par rapport à son modèle de référence |
 | `fold_scores.csv` | Scores de chaque modèle sur chaque pli |
-| `figures/models_rmse.png` | RMSE des quatre modèles : chaque pli, la moyenne et le test |
+| `figures/models_rmse.png` | La RMSE de chaque modèle, en CV et sur le test |
 
 ---
 
@@ -310,8 +376,8 @@ La comparaison est toujours la même, avec le vecteur BERT des paroles. Il est r
 |---|---|---:|---:|---:|---:|
 | A. Baseline | – | 0,1326 | – | 0,1359 | 0,377 |
 | **B. Baseline + 12 variables** | A | **0,1248** | 5 sur 5 | **0,1274** | **0,453** |
-| C. Baseline + BERT | A | 0,1263 | 5 sur 5 | 0,1299 | 0,431 |
-| D. Baseline + 12 variables + BERT | B | 0,1247 | 3 sur 5 | 0,1272 | 0,455 |
+| C. Baseline + BERT paroles | A | 0,1263 | 5 sur 5 | 0,1299 | 0,431 |
+| D. Baseline + 12 variables + BERT paroles | B | 0,1247 | 3 sur 5 | 0,1272 | 0,455 |
 
 - **BERT aide** (C contre A), et plus d'un tiers du gain vient du repérage des instrumentaux.
 - **Il n'apporte rien de net une fois les 12 variables présentes** (D contre B) : le gain est de 0,0001 et change de signe selon le pli. À performance égale, on garde le modèle B, plus simple.
@@ -324,21 +390,161 @@ Les fichiers produits sont les mêmes que pour le TF-IDF : `performances.csv`, `
 
 ---
 
-## Quelle représentation des paroles est la meilleure ?
+## Apport du BERT fine-tuné (`baseline_vs_lyrics_bert_finetuned`)
 
-Les trois expériences utilisent les mêmes morceaux et les mêmes plis : leurs scores se comparent directement. RMSE en CV, plus bas = mieux :
+**Script** : `src/p8_experiments/baseline_vs_lyrics_bert_finetuned.py`, à lancer après `baseline_vs_lyrics_features.py` et `lyrics_bert_finetuned.py` (environ 30 secondes).
 
-| Représentation des paroles | Colonnes | Avec la baseline (modèle C) | Avec la baseline et les 12 variables (modèle D) |
-|---|---:|---:|---:|
-| Aucune | – | 0,1326 | 0,1248 |
-| TF-IDF | 1 000 | 0,1281 | 0,1250 |
-| Doc2Vec | 50 | 0,1273 | **0,1241** |
-| BERT | 256 | **0,1263** | 0,1247 |
+La comparaison est toujours la même. XGBoost reçoit ici **une seule colonne de plus** : la danceability que BERT devine à partir des paroles, après avoir été entraîné sur nos chansons. Le [README de la partie 6](../6_text_mining/lyrics/README.md#le-cross-fitting--pourquoi-6-bert-) montre comment ce score est calculé, et pourquoi on le donne à la place du nouveau vecteur de BERT.
 
-- **Seule, la meilleure est BERT**, devant Doc2Vec et le TF-IDF. Aucune ne fait mieux que les 12 variables (0,1248).
-- **En complément des 12 variables, la meilleure est Doc2Vec**, la seule qui améliore les 5 plis. C'est aussi le vecteur le plus court.
-- **Le meilleur modèle à ce stade est donc la baseline + les 12 variables + Doc2Vec** : RMSE de 0,1241 en CV et de 0,1263 sur le test.
-- **À lire avec prudence** : dans la dernière colonne, les écarts sont de moins de 1 %, avec les hyperparamètres de la baseline. Un nouveau réglage pourrait donc changer cet ordre.
+| Modèle | Comparé à | RMSE en CV | Plis améliorés | RMSE test | R² test |
+|---|---|---:|---:|---:|---:|
+| A. Baseline | – | 0,1326 | – | 0,1359 | 0,377 |
+| B. Baseline + 12 variables | A | 0,1248 | 5 sur 5 | 0,1274 | 0,453 |
+| C. Baseline + BERT paroles fine-tuné | A | 0,1245 | 5 sur 5 | 0,1264 | 0,461 |
+| **D. Baseline + 12 variables + BERT paroles fine-tuné** | B | **0,1232** | 5 sur 5 | **0,1249** | **0,474** |
+
+- **Le fine-tuning rend BERT plus utile** : ajouté à la baseline, il fait baisser la RMSE de 6,1 %, contre 4,7 % sans fine-tuning.
+- **Il apporte encore quelque chose une fois les 12 variables présentes** (D contre B) : 1,3 % d'erreur en moins, sur les 5 plis. Le test le confirme (−2,0 %).
+- **Seul, il fait aussi bien que les 12 variables** (C contre B) : l'écart est de 0,0003, sur 3 plis seulement.
+
+L'analyse complète est dans [interpretation.md](baseline_vs_lyrics_bert_finetuned/interpretation.md), écrite à la main : à relire si on relance le script.
+
+**Pas de fuite vers le test** : le BERT qui le prédit n'a appris que sur le train. Dans le train, chaque chanson a été prédite par un BERT qui ne l'avait jamais vue : c'est le *cross-fitting*. XGBoost voit donc les vraies erreurs de BERT, et apprend à quel point il peut lui faire confiance. C'est aussi ce qui rend la validation croisée honnête.
+
+Les fichiers produits sont les mêmes que pour le TF-IDF : `performances.csv`, `fold_scores.csv` et `figures/models_rmse.png`.
+
+---
+
+## Et si on réduit les vecteurs avec une PCA ? (`baseline_vs_lyrics_pca`)
+
+**Script** : `src/p8_experiments/baseline_vs_lyrics_pca.py`, à lancer après `baseline_vs_lyrics_doc2vec.py` et `baseline_vs_lyrics_bert.py` (environ 8 minutes).
+
+Une **PCA** (analyse en composantes principales) remplace les colonnes d'un vecteur par de nouvelles colonnes, les composantes, rangées de la plus à la moins importante. On garde les premières, jusqu'à conserver 90 % ou 80 % de la variance, c'est-à-dire de ce qui change d'une chanson à l'autre. L'idée : moins de colonnes, donc moins de risques que XGBoost apprenne par cœur.
+
+Chaque modèle est comparé **au même modèle sans PCA**. Un pourcentage négatif veut dire « moins d'erreur » :
+
+| Vecteur | Colonnes | Avec la baseline (C) : RMSE en CV | Effet de la PCA | Avec les 12 variables (D) : RMSE en CV | Effet de la PCA | RMSE test (D) |
+|---|---:|---:|---:|---:|---:|---:|
+| Doc2Vec entier | 50 | 0,1273 | – | 0,1241 | – | 0,1263 |
+| Doc2Vec, PCA 90 % | 43 | 0,1270 | −0,3 % (3 sur 5) | 0,1239 | −0,2 % (4 sur 5) | 0,1261 |
+| Doc2Vec, PCA 80 % | 37 | 0,1269 | −0,4 % (4 sur 5) | 0,1239 | −0,2 % (3 sur 5) | 0,1261 |
+| BERT paroles entier | 256 | 0,1263 | – | 0,1247 | – | 0,1272 |
+| BERT paroles, PCA 90 % | 149 | 0,1260 | −0,2 % (5 sur 5) | 0,1244 | −0,2 % (3 sur 5) | 0,1270 |
+| BERT paroles, PCA 80 % | 106 | 0,1260 | −0,2 % (4 sur 5) | 0,1245 | −0,1 % (4 sur 5) | 0,1269 |
+
+Entre parenthèses : le nombre de plis améliorés.
+
+- **La PCA aide à peine** : de 0,1 à 0,4 % d'erreur en moins, et rarement sur les 5 plis.
+- **Son vrai intérêt est de retirer des colonnes sans rien perdre** : BERT passe de 256 à 106 colonnes, pour la même précision.
+- **90 % ou 80 % : le résultat est le même**, à 0,0001 près.
+- **Le choix du modèle ne change pas** : le meilleur avec PCA (12 variables + Doc2Vec, 0,1239) reste derrière celui avec le BERT fine-tuné (0,1232).
+
+L'analyse complète est dans [interpretation.md](baseline_vs_lyrics_pca/interpretation.md), écrite à la main : à relire si on relance le script.
+
+**Pourquoi 90 % et 80 % ?** Garder une part de variance fixée à l'avance est une pratique courante, mais le seuil reste un choix subjectif ([Jolliffe et Cadima, 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC4792409/)). On en essaie donc deux, et c'est la validation croisée qui dit si la PCA aide.
+
+**Combien de composantes garde-t-on ?** La courbe montre la part de la variance gardée avec 1, 2, 3… composantes. On part du seuil, à gauche, on va jusqu'à la courbe, puis on descend pour lire le nombre de composantes gardées :
+
+![Nombre de composantes gardées par la PCA, pour Doc2Vec et pour BERT paroles](baseline_vs_lyrics_pca/figures/pca_components.png)
+
+- **Doc2Vec** : 43 composantes sur 50 pour garder 90 % de la variance, 37 pour 80 %. La courbe est presque droite : ses 50 nombres se répètent peu, donc la PCA en retire peu.
+- **BERT paroles** : 149 composantes sur 256 pour 90 %, 106 pour 80 %. La courbe monte plus vite au début : une partie des 256 nombres se répètent, donc la PCA en retire beaucoup plus.
+
+C'est la PCA du modèle final, apprise sur tout le train. D'un pli à l'autre, le nombre peut changer un peu.
+
+**Pourquoi pas les autres textes ?**
+- **Le TF-IDF** : chacune de ses colonnes est un mot, que XGBoost peut utiliser directement. La PCA mélangerait les 1 000 mots. Le [README des paroles](../6_text_mining/lyrics/README.md) donne les raisons en détail.
+- **Le BERT fine-tuné** : il ne donne qu'une seule colonne, il n'y a rien à réduire.
+
+**Pas de fuite** : la PCA apprend sur les chansons. Elle est donc réapprise dans chaque pli, sur la partie entraînement seulement.
+
+Les fichiers produits sont les mêmes que pour le TF-IDF (`performances.csv`, `fold_scores.csv` et `figures/models_rmse.png`), avec en plus `figures/pca_components.png`.
+
+---
+
+## Apport des biographies (`baseline_vs_biographies`)
+
+**Script** : `src/p8_experiments/baseline_vs_biographies.py`, à lancer après `baseline_vs_lyrics_features.py` et `biographies_bert.py` (environ 5 minutes).
+
+Ici, le texte n'est plus une chanson, mais la **biographie Wikipédia de l'artiste**, que BERT transforme en 256 nombres. On les donne à XGBoost de trois façons, comme pour les paroles : tels quels, puis réduits par une PCA qui garde 90 % ou 80 % de la variance. Le [README des biographies](../6_text_mining/biographies/README.md) décrit cette étape.
+
+| Ce qu'on donne à XGBoost | Colonnes | Avec la baseline (C) : RMSE en CV | Contre A | Avec les 12 variables (D) : RMSE en CV | Contre B | RMSE test (D) |
+|---|---:|---:|---:|---:|---:|---:|
+| Rien (A et B) | – | **0,1326** | – | **0,1248** | – | **0,1274** |
+| Les 256 nombres | 256 | 0,1345 | +1,4 % (1 sur 5) | 0,1284 | +2,9 % (0 sur 5) | 0,1296 |
+| PCA 90 % | 150 | 0,1328 | +0,2 % (3 sur 5) | 0,1273 | +2,0 % (1 sur 5) | 0,1278 |
+| PCA 80 % | 108 | 0,1329 | +0,2 % (3 sur 5) | 0,1276 | +2,2 % (1 sur 5) | 0,1283 |
+
+Entre parenthèses : le nombre de plis améliorés. Un pourcentage positif veut dire « plus d'erreur ».
+
+- **La biographie n'aide pas une fois les 12 variables présentes** : l'erreur augmente de 2,9 %, sur les 5 plis. Le test va dans le même sens.
+- **La PCA limite la perte**, sans la supprimer : il reste 2,0 à 2,2 % d'erreur en plus.
+- **Sans les 12 variables, on ne peut pas conclure** : avec une PCA, l'erreur ne change presque pas en validation croisée, alors qu'elle baisse de 2,0 à 2,9 % sur le test. On décide sur la validation croisée, donc on ne retient pas la biographie.
+
+**Combien de composantes la PCA garde-t-elle ?** 150 sur 256 pour garder 90 % de la variance, et 108 pour 80 %. C'est presque comme pour BERT paroles (149 et 106) :
+
+![Nombre de composantes gardées par la PCA, pour BERT biographie](baseline_vs_biographies/figures/pca_components.png)
+
+**Pourquoi ?** C'est une hypothèse, le script ne la teste pas. Toutes les chansons d'un artiste ont la même biographie, et le train n'en compte que 3 759. Avec beaucoup de colonnes, XGBoost peut donc reconnaître les artistes et retenir leur danceability, ce qui ne sert à rien pour un nouvel artiste.
+
+L'analyse complète est dans [interpretation.md](baseline_vs_biographies/interpretation.md), écrite à la main : à relire si on relance le script.
+
+**Pas de fuite** : BERT est déjà entraîné et on ne le modifie pas, donc le vecteur d'une biographie est le même dans tous les plis. La PCA, elle, est réapprise dans chaque pli, sur la partie entraînement seulement.
+
+Les fichiers produits sont les mêmes que pour le TF-IDF (`performances.csv`, `fold_scores.csv` et `figures/models_rmse.png`), avec en plus `figures/pca_components.png`.
+
+---
+
+## Doc2Vec et biographies ensemble (`baseline_vs_doc2vec_biographies`)
+
+**Script** : `src/p8_experiments/baseline_vs_doc2vec_biographies.py`, à lancer après `baseline_vs_lyrics_pca.py` et `baseline_vs_biographies.py` (environ 5 minutes).
+
+XGBoost reçoit ici deux textes à la fois : les paroles, avec **Doc2Vec (PCA 80 %)**, et la biographie de l'artiste, avec **BERT biographie (PCA 90 %)**. Pour chacun, c'est la forme qui a la plus petite erreur en validation croisée. La question : la biographie apporte-t-elle quelque chose quand Doc2Vec est déjà là ?
+
+| Modèle | Comparé à | RMSE en CV | Plis améliorés | RMSE test | R² test |
+|---|---|---:|---:|---:|---:|
+| A. Baseline | – | 0,1326 | – | 0,1359 | 0,377 |
+| B. Baseline + 12 variables | A | 0,1248 | 5 sur 5 | 0,1274 | 0,453 |
+| C. Baseline + Doc2Vec (PCA 80 %) | A | 0,1269 | 5 sur 5 | 0,1295 | 0,434 |
+| C. Baseline + Doc2Vec (PCA 80 %) + BERT biographie (PCA 90 %) | C sans biographie | 0,1288 | 1 sur 5 | 0,1280 | 0,448 |
+| **D. Baseline + 12 variables + Doc2Vec (PCA 80 %)** | B | **0,1239** | 5 sur 5 | **0,1261** | **0,464** |
+| D. Baseline + 12 variables + Doc2Vec (PCA 80 %) + BERT biographie (PCA 90 %) | D sans biographie | 0,1262 | 1 sur 5 | 0,1267 | 0,458 |
+
+- **La biographie n'aide pas non plus quand Doc2Vec est déjà là** : l'erreur en CV augmente de 1,5 % sans les 12 variables, et de 1,8 % avec elles.
+- **Doc2Vec, lui, reste utile quand la biographie est là** : il fait baisser l'erreur sur les 5 plis, sans comme avec les 12 variables.
+
+L'analyse complète est dans [interpretation.md](baseline_vs_doc2vec_biographies/interpretation.md), écrite à la main : à relire si on relance le script.
+
+**Pas de fuite** : Doc2Vec et les deux PCA sont réappris dans chaque pli, sur la partie entraînement seulement.
+
+Les fichiers produits sont les mêmes que pour le TF-IDF : `performances.csv`, `fold_scores.csv` et `figures/models_rmse.png`.
+
+---
+
+## Le modèle complet : paroles + biographies (`baseline_vs_best_texts`)
+
+**Script** : `src/p8_experiments/baseline_vs_best_texts.py`, à lancer après `baseline_vs_lyrics_bert_finetuned.py` et `baseline_vs_biographies.py` (environ 2 minutes).
+
+On réunit la meilleure forme de chaque texte, choisie sur la validation croisée : **BERT paroles fine-tuné** pour les paroles (1 colonne), et **BERT biographie (PCA 90 %)** pour les biographies (150 colonnes).
+
+| Modèle | Comparé à | RMSE en CV | Plis améliorés | RMSE test | R² test |
+|---|---|---:|---:|---:|---:|
+| A. Baseline | – | 0,1326 | – | 0,1359 | 0,377 |
+| B. Baseline + 12 variables | A | 0,1248 | 5 sur 5 | 0,1274 | 0,453 |
+| C. Baseline + BERT paroles fine-tuné | A | 0,1245 | 5 sur 5 | 0,1264 | 0,461 |
+| C. Baseline + BERT paroles fine-tuné + BERT biographie (PCA 90 %) | C sans biographie | 0,1275 | 0 sur 5 | 0,1277 | 0,450 |
+| **D. Baseline + 12 variables + BERT paroles fine-tuné** | B | **0,1232** | 5 sur 5 | **0,1249** | **0,474** |
+| D. Baseline + 12 variables + BERT paroles fine-tuné + BERT biographie (PCA 90 %) | D sans biographie | 0,1265 | 0 sur 5 | 0,1266 | 0,459 |
+
+- **La biographie n'aide pas** : l'erreur en CV augmente de 2,4 % sans les 12 variables, et de 2,7 % avec elles, sur les 5 plis. Le test le confirme.
+- **Le meilleur modèle de toutes les expériences est donc le D sans biographie**, en CV comme sur le test. Par rapport à la baseline, son erreur baisse de 7,1 % en CV et de 8,1 % sur le test.
+- **Il reste simple** : 16 variables, dont une seule pour le BERT fine-tuné.
+
+L'analyse complète est dans [interpretation.md](baseline_vs_best_texts/interpretation.md), écrite à la main : à relire si on relance le script.
+
+**Pas de fuite vers le test** : le score d'une chanson vient toujours d'un BERT qui ne l'a jamais vue, et la PCA est réapprise dans chaque pli.
+
+Les fichiers produits sont les mêmes que pour le TF-IDF : `performances.csv`, `fold_scores.csv` et `figures/models_rmse.png`.
 
 ---
 
@@ -358,7 +564,9 @@ Dans `results/8_experiments/` :
 
 | Fichier | Contenu |
 |---|---|
-| `experiments_table.csv` | **Une ligne par expérience** : `experiment`, `date`, `n_features`, `best_model`, `cv_rmse_mean`, `cv_rmse_std`, `test_rmse`, `test_r2`. C'est ce tableau qui montre l'évolution d'une expérience à l'autre |
+| `experiments_table.csv` | **Une ligne par expérience** : `experiment`, `date`, `n_features`, `best_model`, `cv_rmse_mean`, `cv_rmse_std`, `test_rmse`, `test_r2`. Elle ne contient que les expériences de `FEATURE_SETS` |
+| `summary/summary.csv` (+ image) | **Le grand tableau** : une ligne par texte, sans puis avec les 12 variables |
+| `summary/figures/summary.png` | La RMSE de chaque modèle, sans puis avec les 12 variables (fonction `viz.plot_models_rmse`, avec les deux groupes côte à côte) |
 
 ---
 
@@ -371,4 +579,4 @@ Dans `results/8_experiments/` :
 | `config.py` | `COMMON_PATH`, `EXPERIMENTS_DIR`, `EXPERIMENTS_TABLE_PATH`, `TARGET`, `RANDOM_STATE`, `TEST_SIZE`, `CV_FOLDS`, `GROUP_COLUMN`, `N_ITER`, `FEATURE_SETS` |
 | `models.py` | `make_preprocessing`, `dummy`, `random_forest`, `xgboost` |
 | `display.py` | `print_part`, `print_section`, `print_table` |
-| `viz.py` | `plot_model_comparison` (barres horizontales, meilleur modèle en haut), `plot_best_model_diagnostics` (nuage prédit / réel avec la diagonale de la prédiction parfaite, et histogramme des erreurs avec leur écart-type), `plot_models_rmse` (RMSE des quatre modèles d'une comparaison : chaque pli, la moyenne et le test) |
+| `viz.py` | `plot_model_comparison` (barres horizontales, meilleur modèle en haut), `plot_best_model_diagnostics` (nuage prédit / réel avec la diagonale de la prédiction parfaite, et histogramme des erreurs avec leur écart-type), `plot_models_rmse` (la RMSE de chaque modèle en CV et sur le test, en deux groupes : sans puis avec les 12 variables ; elle fait la figure de chaque expérience et celle du grand tableau), `render_table` (le grand tableau en image) |

@@ -7,9 +7,11 @@ import matplotlib
 matplotlib.use("Agg")  # pas d'interface graphique requise
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.colors import to_rgba
+from matplotlib.ticker import PercentFormatter
 
 from outils import config
-from outils.display import format_value
+from outils.display import DEFAULT_DECIMALS, format_value
 
 BLUE, GREY, RED = "#2b6cb0", "#a0aec0", "#c53030"
 
@@ -24,9 +26,10 @@ def _save(fig, out_dir, filename):
 
 
 # --- Tableau ------------------------------------------------------------------
-def render_table(df, out_dir, filename):
-    """Enregistre un DataFrame sous forme d'image (même format que dans le terminal)."""
-    text = df.map(format_value)  # chaque cellule mise en forme, comme dans le terminal
+def render_table(df, out_dir, filename, decimals=DEFAULT_DECIMALS, row_height=1):
+    """Enregistre un DataFrame sous forme d'image (même format que dans le terminal).
+    row_height : 2 donne des lignes deux fois plus hautes, plus faciles à lire dans un grand tableau."""
+    text = df.map(lambda v: format_value(v, decimals))  # chaque cellule mise en forme, comme dans le terminal
 
     fig, ax = plt.subplots(figsize=(12, 0.4 * len(df) + 1))
     ax.axis("off")
@@ -34,6 +37,7 @@ def render_table(df, out_dir, filename):
     table.auto_set_font_size(False)
     table.set_fontsize(10)
     table.auto_set_column_width(list(range(len(df.columns))))  # largeur adaptée au texte
+    table.scale(1, row_height)
     _save(fig, out_dir, filename)
 
 
@@ -191,27 +195,130 @@ def plot_feature_gains(ranking, fold_scores, out_dir):
     _save(fig, out_dir, "feature_gains.png")
 
 
-def plot_models_rmse(fold_scores, performances, out_dir):
-    """RMSE de chaque modèle : les 5 plis en gris, leur moyenne en bleu et le test en rouge.
-    Des points et non des barres : les écarts sont petits, l'axe ne part donc pas de zéro."""
-    x = np.arange(len(performances))
-    fig, ax = plt.subplots(figsize=(8, 5))
-    for position, name in zip(x, performances["model"]):
-        folds = fold_scores.loc[fold_scores["model"] == name, "rmse"]
-        ax.scatter([position] * len(folds), folds, color=GREY, s=30, label="un pli" if position == 0 else None)
-    ax.scatter(x, performances["cv_rmse_mean"], color=BLUE, s=90, zorder=3, label="moyenne des 5 plis")
-    ax.scatter(x + 0.15, performances["test_rmse"], color=RED, marker="s", s=45, label="test")
-    ax.axhline(performances["cv_rmse_mean"].iloc[0], color=BLUE, ls="--", lw=1, label="moyenne de la baseline")
-    ax.set_xticks(x, performances["model"].str.replace(" + ", "\n+ "))  # noms sur plusieurs lignes
-    ax.set_title("RMSE de chaque modèle (plus bas = mieux)")
-    ax.set_ylabel("RMSE")
-    ax.margins(x=0.12)
-    ax.grid(axis="y", alpha=0.3)
-    ax.legend()
-    _save(fig, out_dir, "models_rmse.png")
+# Axe des figures qui comparent les modèles : le même partout, pour passer facilement d'une figure à l'autre.
+# Il ne part pas de 0 : les RMSE vont de 0,122 à 0,136, et leurs barres auraient presque la même longueur.
+# À baisser si un modèle descend sous 0,115.
+RMSE_AXIS = (0.115, 0.139)
+
+
+def plot_models_rmse(performances, out_dir, filename="models_rmse.png", side_by_side=False):
+    """RMSE de chaque modèle, en validation croisée et sur le test. Les modèles sont en deux groupes :
+    la baseline (sans texte, puis avec chaque texte), et la même chose avec les 12 variables des paroles.
+
+    side_by_side : les deux groupes côte à côte, et non l'un au-dessus de l'autre (utile s'il y a
+    beaucoup de modèles)."""
+    baseline = performances.iloc[0]   # première ligne : le modèle A
+    # La lettre au début du nom dit dans quel groupe est le modèle (voir p8_experiments/comparison.py)
+    letters = performances["model"].str[0]
+    groups = {"Baseline": performances[letters.isin(["A", "C"])],
+              "Baseline + 12 variables": performances[letters.isin(["B", "D"])]}
+
+    if side_by_side:
+        fig, axes = plt.subplots(1, 2, sharex=True, sharey=True, figsize=(14, 1 + 0.3 * len(performances)))
+    else:
+        fig, axes = plt.subplots(2, 1, sharex=True, figsize=(11, 1.5 + 0.5 * len(performances)))
+
+    for ax, (group, models) in zip(axes, groups.items()):
+        rows = np.arange(len(models))
+        for column, label, color, shift in [("cv_rmse_mean", "en CV", BLUE, -0.2),
+                                            ("test_rmse", "sur le test", GREY, 0.2)]:
+            bars = ax.barh(rows + shift, models[column], height=0.38, color=color, label=f"RMSE {label}")
+            ax.bar_label(bars, fmt="%.4f", padding=3, fontsize=9,
+                         bbox={"facecolor": "white", "edgecolor": "none", "pad": 1})   # le trait ne passe pas sur le chiffre
+            # Le niveau de la baseline : une barre qui s'arrête avant le trait de sa couleur fait mieux qu'elle
+            ax.axvline(baseline[column], color=color, ls="--", lw=1.3, zorder=0, label=f"baseline {label}")
+
+        # Nom court : « C. Baseline + BERT paroles » devient « + BERT paroles » dans le groupe « Baseline »
+        names = models["model"].str[3:].str.replace(group, "").str.strip()
+        ax.set_yticks(rows, names.replace("", "sans texte"))
+        ax.set_ylim(len(models) - 0.4, -0.6)   # le modèle sans texte en haut
+        ax.set_title(group, loc="left", fontsize=11, fontweight="bold")
+        ax.spines[["top", "right"]].set_visible(False)
+
+    axes[0].set_xlim(RMSE_AXIS)
+    fig.supxlabel(f"RMSE (l'axe commence à {RMSE_AXIS[0]}, pas à 0)", fontsize=10)
+    # Titre et légende au-dessus du graphique : ils ne cachent aucune barre
+    fig.legend(handles=[*axes[0].containers, *axes[0].lines], loc="lower center", bbox_to_anchor=(0.5, 1), ncols=4,
+               frameon=False, title="RMSE de chaque modèle (plus la barre est courte, mieux c'est)", title_fontsize=13)
+    _save(fig, out_dir, filename)
+
+
+def plot_pca_components(variances, shares, out_dir):
+    """Combien de nombres la PCA garde-t-elle ? Un graphique par vecteur : la part de la variance gardée
+    avec 1, 2, 3… composantes. Les pointillés partent de chaque seuil (90 %, 80 %), vont jusqu'à la
+    courbe, puis descendent jusqu'au nombre de composantes gardées."""
+    fig, axes = plt.subplots(1, len(variances), sharey=True, squeeze=False, figsize=(5.5 * len(variances), 4.2))
+    for ax, (vector, variance) in zip(axes[0], variances.items()):
+        # Comme scikit-learn : on garde les premières composantes, jusqu'à dépasser le seuil
+        kept = [(variance <= share).sum() + 1 for share in shares]
+
+        ax.plot(range(1, len(variance) + 1), variance, color=BLUE, lw=2)
+        for share, n in zip(shares, kept):
+            ax.plot([0, n, n], [share, share, 0], color=GREY, ls="--", lw=1.3)
+            ax.plot(n, variance[n - 1], "o", color=BLUE)
+
+        ax.set_xticks([0, *kept, len(variance)])   # l'axe montre directement les nombres gardés
+        ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 0.9, 1])
+        ax.yaxis.set_major_formatter(PercentFormatter(1))
+        ax.set_xlim(0, len(variance))
+        ax.set_ylim(0, 1.02)
+        ax.set_title(f"{vector} : {len(variance)} nombres", loc="left", fontsize=11, fontweight="bold")
+        ax.set_xlabel("Nombre de composantes gardées")
+        ax.spines[["top", "right"]].set_visible(False)
+    axes[0][0].set_ylabel("Part de la variance gardée")
+    _save(fig, out_dir, "pca_components.png")
 
 
 # --- Figures des paroles (parties 5 et 6) ---------------------------------------
+def plot_finetuning(curves, out_dir):
+    """Erreur de chaque BERT à chaque passage sur les chansons : entraînement en gris, validation
+    en bleu. Le rond rouge montre le passage gardé, celui qui a la plus petite erreur de validation."""
+    fig, ax = plt.subplots(figsize=(8, 5))
+    for number, curve in curves.groupby("bert"):
+        first = number == curves["bert"].min()   # une seule entrée par couleur dans la légende
+        ax.plot(curve["passage"], curve["rmse_train"], color=GREY, marker="o", ms=4, label="entraînement" if first else None)
+        ax.plot(curve["passage"], curve["rmse_valid"], color=BLUE, marker="o", ms=4, label="validation" if first else None)
+    kept = curves[curves["gardé"]]
+    ax.scatter(kept["passage"], kept["rmse_valid"], facecolors="none", edgecolors=RED, s=110, zorder=3, label="passage gardé")
+    ax.set_xticks(sorted(curves["passage"].unique()))
+    ax.set_title("Fine-tuning : erreur de chaque BERT à chaque passage")
+    ax.set_xlabel("passage sur les chansons d'entraînement")
+    ax.set_ylabel("RMSE de la danceability")
+    ax.grid(axis="y", alpha=0.3)
+    ax.legend()
+    _save(fig, out_dir, "bert_finetuned_curves.png")
+
+
+def plot_cross_fitting(out_dir):
+    """Schéma du cross-fitting : les chansons que chaque BERT apprend, et celles dont il devine le score.
+    En haut, ce qui se passerait avec un seul BERT. En bas, nos six BERT."""
+    groups = ["train : pli 1", "train : pli 2", "train : pli 3", "train : pli 4", "train : pli 5", "test"]
+    one_bert = {"un seul BERT": ["apprend et devine"] * 5 + ["devine"]}
+
+    six_berts = {}
+    for number in range(1, 7):
+        six_berts[f"BERT {number}"] = ["apprend"] * 5 + [""]
+        six_berts[f"BERT {number}"][number - 1] = "devine"   # le groupe que ce BERT n'a jamais vu
+    six_berts["→ score donné à XGBoost"] = [f"par BERT {number}" for number in range(1, 7)]
+
+    colors = {"apprend et devine": to_rgba(RED, 0.45), "apprend": to_rgba(GREY, 0.35), "": "white"}
+    fig, axes = plt.subplots(2, 1, figsize=(12, 5.4), height_ratios=[2, 8])
+    for ax, rows, title in [
+        (axes[0], one_bert, "Avec un seul BERT : il devine le train en connaissant déjà les réponses"),
+        (axes[1], six_berts, "Avec le cross-fitting : chaque chanson est devinée par un BERT qui ne l'a jamais vue"),
+    ]:
+        texts = list(rows.values())
+        table = ax.table(cellText=texts, rowLabels=list(rows), colLabels=groups, cellLoc="center", bbox=[0, 0, 1, 1],
+                         cellColours=[[colors.get(text, to_rgba(BLUE, 0.45)) for text in row] for row in texts])
+        table.auto_set_font_size(False)
+        table.set_fontsize(11)
+        for cell in table.get_celld().values():
+            cell.set(edgecolor="white", linewidth=3)
+        ax.set_title(title, loc="left", fontsize=13, fontweight="bold")
+        ax.axis("off")
+    _save(fig, out_dir, "cross_fitting.png")
+
+
 def plot_lyrics_correlations(summary, out_dir):
     """Corrélation de Spearman de chaque métrique des paroles avec la danceability
     (bleu : positive, rouge : négative), la plus forte en haut."""
