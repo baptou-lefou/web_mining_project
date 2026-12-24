@@ -18,8 +18,20 @@ dependencies = [
     "requests>=2.34.2",
     "scikit-learn>=1.9.1",
     "seaborn>=0.13.2",
+    "sentence-transformers>=6.3.0",
     "tabulate>=0.10.0",
+    "torch>=2.16.0",
     "tqdm>=4.70.1",
     "vadersentiment>=3.3.2",
     "xgboost>=3.2.0",
 ]
+
+# PyTorch (utilisé par BERT) : version qui sait utiliser une carte graphique NVIDIA. Sans carte,
+# elle marche aussi, sur le processeur. Sur Mac, uv prend la version normale.
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu132", marker = "sys_platform != 'darwin'" }

@@ -191,6 +191,26 @@ def plot_feature_gains(ranking, fold_scores, out_dir):
     _save(fig, out_dir, "feature_gains.png")
 
 
+def plot_tfidf_models(fold_scores, performances, out_dir):
+    """RMSE de chaque modèle : les 5 plis en gris, leur moyenne en bleu et le test en rouge.
+    Des points et non des barres : les écarts sont petits, l'axe ne part donc pas de zéro."""
+    x = np.arange(len(performances))
+    fig, ax = plt.subplots(figsize=(8, 5))
+    for position, name in zip(x, performances["model"]):
+        folds = fold_scores.loc[fold_scores["model"] == name, "rmse"]
+        ax.scatter([position] * len(folds), folds, color=GREY, s=30, label="un pli" if position == 0 else None)
+    ax.scatter(x, performances["cv_rmse_mean"], color=BLUE, s=90, zorder=3, label="moyenne des 5 plis")
+    ax.scatter(x + 0.15, performances["test_rmse"], color=RED, marker="s", s=45, label="test")
+    ax.axhline(performances["cv_rmse_mean"].iloc[0], color=BLUE, ls="--", lw=1, label="moyenne de la baseline")
+    ax.set_xticks(x, performances["model"].str.replace(" + ", "\n+ "))  # noms sur plusieurs lignes
+    ax.set_title("RMSE de chaque modèle (plus bas = mieux)")
+    ax.set_ylabel("RMSE")
+    ax.margins(x=0.12)
+    ax.grid(axis="y", alpha=0.3)
+    ax.legend()
+    _save(fig, out_dir, "models_rmse.png")
+
+
 # --- Figures des paroles (parties 5 et 6) ---------------------------------------
 def plot_lyrics_correlations(summary, out_dir):
     """Corrélation de Spearman de chaque métrique des paroles avec la danceability

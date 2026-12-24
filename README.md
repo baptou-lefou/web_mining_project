@@ -17,9 +17,9 @@ La variable cible est `danceability`. Les autres variables audio calculées par 
 | 3. Scraping | Collecter les paroles (LRCLIB), les métadonnées et relations des artistes (ListenBrainz, MusicBrainz) et leurs pages Wikipédia. | Réalisé |
 | 4. Jeu commun | Garder les 23 690 morceaux présents dans toutes les sources et fixer le découpage train / test. | Réalisé |
 | 5. Variables | Calculer des métriques directement sur les données collectées (paroles : volume, répétition, sentiment, rythme…). | Paroles réalisées |
-| 6. Text Mining | Préparer les textes, puis les transformer en variables explicatives (paroles, biographies Wikipédia). | Paroles : prétraitement, TF-IDF et Doc2Vec réalisés |
+| 6. Text Mining | Préparer les textes, puis les transformer en variables explicatives (paroles, biographies Wikipédia). | Paroles : prétraitement, TF-IDF, Doc2Vec et BERT réalisés |
 | 7. Link Analysis | Construire les graphes de relations et calculer des indicateurs de réseau. | À réaliser |
-| 8. Expériences | Entraîner la baseline (durée, genre Spotify, caractère explicite), puis lui comparer les modèles enrichis selon le même protocole. | Baseline et apport des variables des paroles réalisés |
+| 8. Expériences | Entraîner la baseline (durée, genre Spotify, caractère explicite), puis lui comparer les modèles enrichis selon le même protocole. | Baseline, apport des variables des paroles et du TF-IDF réalisés |
 
 Ces numéros sont ceux des dossiers de `src/`, `data/` et `results/`.
 
@@ -112,7 +112,7 @@ src/
   p3_scraping/                  # collectes : lrclib, listenbrainz, wikipedia
   p4_common_dataset/            # tri des paroles, morceaux communs à toutes les sources, train / test
   p5_features/                  # variables tirées directement des données (métriques des paroles)
-  p6_text_mining/               # préparation des textes, vecteurs TF-IDF et Doc2Vec (paroles)
+  p6_text_mining/               # préparation des textes, vecteurs TF-IDF, Doc2Vec et BERT (paroles)
   p7_link_analysis/             # graphe d'artistes (à venir)
   p8_experiments/               # baseline et expériences enrichies
   outils/                       # configuration, modèles et fonctions communes

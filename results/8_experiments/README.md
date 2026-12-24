@@ -64,6 +64,27 @@ Chaque entrée de `FEATURE_SETS` est une expérience, avec deux listes de colonn
 - **MAE** (erreur absolue moyenne) : l'écart moyen entre la prédiction et la vraie valeur ;
 - **R²** : la part de la variance de la danceability expliquée par le modèle. 0 veut dire pas mieux que prédire la moyenne, 1 veut dire parfait.
 
+### Pourquoi une validation croisée quand il n'y a rien à régler ?
+
+Dans la baseline, la validation croisée sert à régler les hyperparamètres et à choisir le modèle. Dans les expériences suivantes, les hyperparamètres sont fixés : elle sert à **choisir les variables**, pour deux raisons.
+
+1. **Ne pas choisir sur le test.** Si on gardait le modèle qui a le meilleur score sur le test, ce score serait trop optimiste, puisque le test aurait servi à le choisir. Les scripts affichent le test pour chaque modèle, mais seulement pour confirmer le choix fait en validation croisée.
+2. **Avoir 5 mesures au lieu d'une.** Un écart mesuré une seule fois peut être dû au hasard.
+
+Un exemple, avec l'ajout du TF-IDF aux 12 variables des paroles (RMSE, dans `baseline_vs_lyrics_tfidf/fold_scores.csv`) :
+
+| Pli | B : 12 variables | D : 12 variables + TF-IDF | Le TF-IDF aide ? |
+|---:|---:|---:|---|
+| 1 | 0,1235 | 0,1229 | **oui** |
+| 2 | 0,1269 | 0,1270 | non |
+| 3 | 0,1223 | 0,1228 | non |
+| 4 | 0,1257 | 0,1257 | non (presque égal) |
+| 5 | 0,1256 | 0,1263 | non |
+
+Avec le pli 1 seulement, on aurait conclu que le TF-IDF aide. Les 5 plis montrent que non. C'est de là que viennent les « 5 sur 5 » et « 1 sur 5 » des tableaux de résultats.
+
+**La règle à respecter** : tout ce qui apprend sur les chansons (TF-IDF, Doc2Vec) doit être réappris dans chaque pli, sans les chansons évaluées. Le [README de la partie 6](../6_text_mining/lyrics/README.md) explique pourquoi on ne peut pas relire leurs fichiers.
+
 ---
 
 ## Les fonctions, une par une
@@ -202,6 +223,38 @@ Les 12 variables améliorent la baseline sur les 5 plis, et le débit de paroles
 | `figures/` | Comparaison des modèles, classement des gains |
 
 Cette analyse n'ajoute pas de ligne à `experiments_table.csv` : elle ne règle pas de nouveau modèle.
+
+---
+
+## Apport du TF-IDF des paroles (`baseline_vs_lyrics_tfidf`)
+
+**Script** : `src/p8_experiments/baseline_vs_lyrics_tfidf.py`, à lancer après `baseline_vs_lyrics_features.py` (environ 8 minutes).
+
+Il compare quatre modèles, toujours avec XGBoost, les hyperparamètres de la baseline, les mêmes morceaux et les mêmes plis. Les scores de A et B sont relus, seuls C et D sont entraînés :
+- **A** : la baseline ;
+- **B** : la baseline + les 12 variables des paroles ;
+- **C** : la baseline + le TF-IDF des paroles, soit 1 000 colonnes, une par mot ;
+- **D** : la baseline + les 12 variables + le TF-IDF.
+
+| Modèle | Comparé à | RMSE en CV | Plis améliorés | RMSE test | R² test |
+|---|---|---:|---:|---:|---:|
+| A. Baseline | – | 0,1326 | – | 0,1359 | 0,377 |
+| **B. Baseline + 12 variables** | A | **0,1248** | 5 sur 5 | **0,1274** | **0,453** |
+| C. Baseline + TF-IDF | A | 0,1281 | 5 sur 5 | 0,1314 | 0,418 |
+| D. Baseline + 12 variables + TF-IDF | B | 0,1250 | 1 sur 5 | 0,1278 | 0,449 |
+
+- **Les mots des paroles aident** (C contre A), mais environ la moitié du gain vient du repérage des instrumentaux.
+- **Ils n'apportent plus rien une fois les 12 variables présentes** (D contre B). Le modèle B reste le meilleur.
+
+L'analyse complète est dans [interpretation.md](baseline_vs_lyrics_tfidf/interpretation.md), écrite à la main : à relire si on relance le script.
+
+**Pas de fuite** : le script ne relit pas `lyrics_tfidf.parquet`, appris sur tout le train. Il réapprend les 1 000 mots et leurs IDF sur la partie entraînement de chaque pli (`learn_tfidf()` de la partie 6). Le pli évalué et le test ne participent donc jamais à ce choix.
+
+| Fichier de `results/8_experiments/baseline_vs_lyrics_tfidf/` | Contenu |
+|---|---|
+| `performances.csv` | Une ligne par modèle : scores en CV et sur le test, gains par rapport à son modèle de référence |
+| `fold_scores.csv` | Scores de chaque modèle sur chaque pli |
+| `figures/models_rmse.png` | RMSE des quatre modèles : chaque pli, la moyenne et le test |
 
 ---
 

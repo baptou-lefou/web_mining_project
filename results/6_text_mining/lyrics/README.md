@@ -1,19 +1,38 @@
 # Partie 6 : text mining des paroles
 
-> **En bref** : un modèle ne lit pas du texte, seulement des nombres. Cette partie transforme les paroles en nombres, en deux temps. Le **prétraitement** nettoie chaque texte et le réduit à une liste de mots propres. Cette liste devient ensuite un vecteur, de deux façons différentes : le **TF-IDF** donne 1 000 poids, un par mot, et **Doc2Vec** donne 50 nombres appris par un petit réseau de neurones.
+> **En bref** : un modèle ne lit pas du texte, seulement des nombres. Cette partie transforme les paroles de chaque chanson en un vecteur, de trois façons différentes. Le **TF-IDF** donne 1 000 poids, un par mot. **Doc2Vec** donne 50 nombres appris par un petit réseau de neurones. Ces deux méthodes partent de mots propres, préparés par le **prétraitement**. **BERT** lit directement les phrases et donne 256 nombres.
 
-## Les trois scripts et leur rôle
+## Les quatre scripts et leur rôle
 
-| | Script 1 : `lyrics_preprocessing.py` | Script 2 : `lyrics_tfidf.py` | Script 3 : `lyrics_doc2vec.py` |
-|---|---|---|---|
-| **Rôle** | Préparer le texte | Compter les mots importants | Apprendre un résumé chiffré du texte |
-| **Entrée** | Les paroles brutes : `data/4_common_dataset/lyrics_clean.parquet` | Les mots propres : `data/6_text_mining/lyrics_lemmas.parquet` | Les mêmes mots propres |
-| **Sortie** (dans `data/6_text_mining/`) | `lyrics_lemmas.parquet` : une suite de mots par morceau | `lyrics_tfidf.parquet` : 1 000 nombres par morceau | `lyrics_doc2vec.parquet` : 50 nombres par morceau |
-| **Exemple** | « I'm dancing, oh! » → `dance oh` | `dance oh` → `tfidf_dance` et `tfidf_oh` positifs, les 998 autres à 0 | `dance oh` → 50 nombres, tous différents de 0 |
-| **Cours** | Exercice 6 | Exercice 7 | Exercice 8a |
-| **Lancement** | `uv run python src/p6_text_mining/lyrics_preprocessing.py` (1 min 30) | `uv run python src/p6_text_mining/lyrics_tfidf.py` (15 s) | `uv run python src/p6_text_mining/lyrics_doc2vec.py` (2 min) |
+| Script | Rôle | Entrée | Sortie, par morceau | Cours | Durée |
+|---|---|---|---|---|---|
+| 1. `lyrics_preprocessing.py` | Préparer le texte | Les paroles brutes (`lyrics_clean.parquet`, partie 4) | `lyrics_lemmas.parquet` : une suite de mots propres | Exercice 6 | 1 min 30 |
+| 2. `lyrics_tfidf.py` | Compter les mots importants | Les mots propres | `lyrics_tfidf.parquet` : 1 000 nombres, un par mot | Exercice 7 | 15 s |
+| 3. `lyrics_doc2vec.py` | Apprendre un résumé chiffré du texte | Les mots propres | `lyrics_doc2vec.parquet` : 50 nombres | Exercice 8a | 2 min |
+| 4. `lyrics_bert.py` | Résumer le sens des phrases | Les paroles brutes | `lyrics_bert.parquet` : 256 nombres | Exercice 8b | 7 min avec une carte graphique |
 
-Le prétraitement est séparé parce qu'il sert aux deux représentations : on peut les recalculer sans tout renettoyer. Les trois scripts portent sur les 23 690 morceaux du jeu commun : 20 732 chantés et 2 958 instrumentaux, sans texte.
+Chaque script se lance avec `uv run python src/p6_text_mining/<script>`, et les sorties vont dans `data/6_text_mining/`.
+
+**Un exemple** avec « I'm dancing, oh! » :
+- le prétraitement donne `dance oh` ;
+- le TF-IDF donne un nombre positif pour `tfidf_dance` et `tfidf_oh`, et 0 pour les 998 autres mots ;
+- Doc2Vec donne 50 nombres, calculés à partir de `dance oh` ;
+- BERT donne 256 nombres, calculés à partir de la phrase entière.
+
+Le prétraitement est séparé parce qu'il sert au TF-IDF et à Doc2Vec : on peut les recalculer sans tout renettoyer. Les quatre scripts portent sur les 23 690 morceaux du jeu commun : 20 732 chantés et 2 958 instrumentaux, sans texte.
+
+### Quels fichiers peut-on relire dans une validation croisée ?
+
+| Fichier | Relisible ? | Pourquoi |
+|---|---|---|
+| `lyrics_lemmas.parquet` | oui | Les mots propres d'une chanson ne dépendent que d'elle |
+| `lyrics_tfidf.parquet` | **non** | Les 1 000 mots et leurs IDF sont appris sur tout le train |
+| `lyrics_doc2vec.parquet` | **non** | Le réseau de neurones est appris sur tout le train |
+| `lyrics_bert.parquet` | oui | Le modèle est déjà entraîné : il n'apprend rien sur nos chansons |
+
+**Pourquoi ne pas prendre seulement les lignes du pli ?** Parce que les nombres eux-mêmes ont été calculés avec tout le train, donc aussi avec les chansons qu'on veut évaluer. C'est comme des notes exprimées en écart à la moyenne de la classe : si on retire 5 élèves du tableau, leurs notes ont quand même compté dans la moyenne.
+
+**Ce qu'on fait à la place** : l'expérience `baseline_vs_lyrics_tfidf.py` relit les mots propres, puis réapprend le TF-IDF sur la partie entraînement de chaque pli avec `learn_tfidf()`. Elle ne lit donc jamais `lyrics_tfidf.parquet`. Ce fichier sert à explorer les vecteurs, par exemple pour voir les mots importants d'une chanson.
 
 ---
 
@@ -170,6 +189,60 @@ Ce sont des choix raisonnés : le code ne les compare pas à d'autres valeurs.
 
 ---
 
+## Script 4 : BERT
+
+**L'idée** : le TF-IDF et Doc2Vec travaillent sur une liste de mots. BERT lit les phrases : le sens d'un mot dépend de ceux qui l'entourent. On utilise un modèle de type **SBERT**, comme dans l'exercice 8b : une version de BERT entraînée pour que deux textes de sens proche aient des vecteurs proches.
+
+| Fonction | Rôle |
+|---|---|
+| `load_lyrics` | Lit les paroles brutes de chaque morceau |
+| `justify_model` | Produit le tableau qui justifie le choix du modèle |
+| `compute_vectors` | Calcule le vecteur de chaque chanson avec le modèle |
+| `save_vectors` | Enregistre les vecteurs de tous les morceaux |
+
+**Il lit le texte brut, pas les lemmes** : il a besoin des mots vides, de l'ordre des mots et de la ponctuation. Avec les lemmes, « I do not love you » deviendrait « love ».
+
+**Pas de fuite vers le test** : le modèle est déjà entraîné, et on ne le modifie pas. Il n'apprend rien sur nos morceaux. Contrairement au TF-IDF et à Doc2Vec, il n'y a donc rien à réapprendre dans chaque pli d'une validation croisée.
+
+**Les instrumentaux ont des cases vides (NaN)**, comme avec Doc2Vec.
+
+**Sur une carte graphique, le calcul se fait sur 16 bits au lieu de 32** (`model.half()`) : c'est plus rapide et le modèle prend deux fois moins de mémoire. Chaque nombre garde environ 3 chiffres significatifs, ce qui suffit pour comparer des textes. Sur un processeur, le calcul reste sur 32 bits.
+
+**Calculé une seule fois** : si `lyrics_bert.parquet` existe déjà, le script ne refait que le tableau. Pour recalculer les vecteurs, il faut supprimer ce fichier.
+
+### Pourquoi `modernbert-embed-base` ?
+
+Un modèle BERT ne lit qu'un nombre limité de **tokens** et ignore la suite. Un token est un mot ou un morceau de mot.
+
+| Modèle | Tokens lus au maximum | Chansons coupées | Texte ignoré |
+|---|---:|---:|---:|
+| `all-MiniLM-L6-v2` (exercice 8b) | 256 | 64,1 % | 35,3 % |
+| **`modernbert-embed-base`** (retenu) | **8 192** | **1 seule** | **0,0 %** |
+
+- **Avec le modèle du cours**, 64 % des chansons seraient coupées, et plus d'un tiers des paroles serait perdu.
+- **ModernBERT lit la chanson en entier et en une seule fois** : le refrain et les couplets sont compris ensemble. Une seule chanson, très longue, dépasse sa limite.
+- **En échange, il est plus gros** : 22 couches au lieu de 6. Une carte graphique est donc conseillée. Le script l'utilise tout seul s'il en trouve une.
+
+Ses auteurs demandent d'ajouter `search_document: ` devant chaque texte, car il a été entraîné ainsi. Le script le fait (`PREFIX`).
+
+### Pourquoi 256 dimensions ?
+
+Le modèle décrit chaque chanson avec 768 nombres. On ne garde que les **256 premiers** (option `truncate_dim`).
+
+1. **Le modèle est prévu pour.** Il a été entraîné avec la méthode *Matryoshka*, du nom des poupées russes : l'essentiel de l'information est placé dans les premiers nombres, et les suivants ajoutent des détails. 256 est la taille réduite choisie par ses auteurs, pas une valeur prise au hasard. Avec un modèle ordinaire, couper le vecteur ferait perdre de l'information sans contrôle.
+2. **On perd peu.** Dans les [tests de ses auteurs](https://huggingface.co/nomic-ai/modernbert-embed-base), le score moyen passe de 62,6 avec 768 dimensions à 61,2 avec 256.
+3. **Moins de colonnes, moins de surapprentissage.** Le train compte 18 952 morceaux. Avec 768 colonnes, cela fait 25 morceaux par colonne, contre 74 avec 256. Le modèle a donc moins d'occasions de retenir des détails propres au train, et il s'entraîne plus vite.
+4. **Aucune fuite possible.** On garde simplement les premiers nombres : rien n'est appris sur nos données. Une ACP réduirait aussi la taille, mais il faudrait la réapprendre dans chaque pli.
+5. **Un fichier trois fois plus petit**, donc plus facile à partager sur GitHub.
+
+Après la coupe, chaque vecteur est ramené à une longueur de 1 (`normalize_embeddings`), pour que toutes les chansons soient comparables.
+
+**À ne pas confondre** : les 256 **tokens** du modèle du cours limitent le texte lu, alors que nos 256 **dimensions** sont la taille du résultat. ModernBERT lit toute la chanson, puis la résume en 256 nombres.
+
+C'est un choix raisonné : le code ne compare pas 256 et 768 dimensions. Réduire ne rend pas le calcul de BERT plus rapide, car la coupe se fait à la fin.
+
+---
+
 ## Fichiers de ce dossier
 
 Chaque tableau existe en CSV et en image. Le script 3 n'écrit rien ici, seulement ses vecteurs dans `data/`.
@@ -181,11 +254,13 @@ Chaque tableau existe en CSV et en image. Le script 3 n'écrit rien ici, seuleme
 | `stopwords_vocalises`, `lemmatization_comparison`, `min_df_choice`, `max_df_choice` | Justification des choix du prétraitement |
 | `document_frequency.png` | Dans combien de morceaux apparaît chaque mot, avec les deux seuils |
 | `vocabulary_reduction` | Nombre de mots différents après chaque étape |
-| `max_features_choice` | Justification des 1 000 mots |
+| `max_features_choice` | Justification des 1 000 mots du TF-IDF |
+| `bert_model_choice` | Justification du modèle BERT : texte ignoré selon la limite de tokens |
 
 ## Limites
 
-- **L'ordre des mots est perdu** avec les deux représentations, et avec lui la négation : « not love » devient « love ».
+- **TF-IDF et Doc2Vec : l'ordre des mots est perdu**, et avec lui la négation : « not love » devient « love ».
 - **TF-IDF : les synonymes sont des colonnes sans lien.** « start » et « begin » n'ont rien en commun.
 - **Doc2Vec : les dimensions ne s'interprètent pas**, et le modèle a besoin de beaucoup de textes pour apprendre des vecteurs fiables.
-- **Les instrumentaux se repèrent tout de suite** (zéros avec le TF-IDF, cases vides avec Doc2Vec) : une partie de ce qu'apporteront ces vecteurs viendra de là.
+- **BERT : les dimensions ne s'interprètent pas non plus**, et le modèle a été entraîné sur des textes courants, pas sur des paroles de chansons.
+- **Les instrumentaux se repèrent tout de suite** (zéros avec le TF-IDF, cases vides avec Doc2Vec et BERT) : une partie de ce qu'apporteront ces vecteurs viendra de là.

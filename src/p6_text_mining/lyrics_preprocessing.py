@@ -1,9 +1,9 @@
-"""Partie 6, script 1 sur 3 : prétraitement des paroles (texte brut -> liste de mots propres).
+"""Partie 6, script 1 sur 4 : prétraitement des paroles (texte brut -> liste de mots propres).
 
 Rôle : préparer le texte, et rien d'autre. Chaque chanson entre comme un texte brut et ressort
 comme une suite de lemmes (« I'm dancing, oh! » -> « dance oh »).
 Il ne calcule aucun vecteur : c'est le rôle des scripts 2 (lyrics_tfidf.py) et 3
-(lyrics_doc2vec.py), qui partent de ces lemmes.
+(lyrics_doc2vec.py), qui partent de ces lemmes. Le script 4 (lyrics_bert.py) lit le texte brut.
 
 Lancement : uv run python src/p6_text_mining/lyrics_preprocessing.py
 Besoins :

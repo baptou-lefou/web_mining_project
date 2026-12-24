@@ -55,6 +55,7 @@ TEXT_MINING_DATA_DIR = DATA_DIR / "6_text_mining"   # textes prétraités et vec
 LYRICS_LEMMAS_PATH = TEXT_MINING_DATA_DIR / "lyrics_lemmas.parquet"  # track_id + lemmes des paroles, séparés par des espaces
 LYRICS_TFIDF_PATH = TEXT_MINING_DATA_DIR / "lyrics_tfidf.parquet"    # track_id + un poids TF-IDF par mot gardé
 LYRICS_DOC2VEC_PATH = TEXT_MINING_DATA_DIR / "lyrics_doc2vec.parquet"  # track_id + un vecteur Doc2Vec par morceau
+LYRICS_BERT_PATH = TEXT_MINING_DATA_DIR / "lyrics_bert.parquet"  # track_id + un vecteur BERT par morceau
 
 # --- Chemins : résultats -------------------------------------------------------
 # Même numérotation que les parties : results/<N>_... est produit par src/p<N>_...
@@ -142,6 +143,11 @@ TFIDF_MAX_FEATURES = 1000
 # Doc2Vec des paroles : nombre de dimensions de chaque vecteur
 # (choix expliqué dans p6_text_mining/lyrics_doc2vec.py)
 DOC2VEC_SIZE = 50
+
+# BERT des paroles : modèle déjà entraîné, et nombre de dimensions gardées dans chaque vecteur
+# (choix expliqués dans p6_text_mining/lyrics_bert.py)
+BERT_MODEL = "nomic-ai/modernbert-embed-base"
+BERT_SIZE = 256
 
 # Règles pour repérer les durées anormales
 MIN_DURATION_MS = 20_000          # en dessous : jingle / extrait

@@ -23,9 +23,11 @@ STEPS = {
     "lyrics_preprocessing": "p6_text_mining/lyrics_preprocessing.py",
     "lyrics_tfidf": "p6_text_mining/lyrics_tfidf.py",
     "lyrics_doc2vec": "p6_text_mining/lyrics_doc2vec.py",
+    "lyrics_bert": "p6_text_mining/lyrics_bert.py",
     # partie 7 (link analysis) : à venir
     "baseline": "p8_experiments/baseline.py",
     "baseline_vs_lyrics_features": "p8_experiments/baseline_vs_lyrics_features.py",
+    "baseline_vs_lyrics_tfidf": "p8_experiments/baseline_vs_lyrics_tfidf.py",
 }
 
 # Collectes sur le web : plusieurs heures, donc seulement si on les demande par leur nom

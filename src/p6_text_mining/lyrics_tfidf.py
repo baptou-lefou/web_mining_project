@@ -1,4 +1,4 @@
-"""Partie 6, script 2 sur 3 : vecteurs TF-IDF des paroles (liste de mots -> nombres).
+"""Partie 6, script 2 sur 4 : vecteurs TF-IDF des paroles (liste de mots -> nombres).
 
 Rôle : transformer les lemmes de chaque chanson en un vecteur, avec un poids par mot
 (exercice 7 du cours). Il ne nettoie aucun texte : c'est fait par le script 1,
