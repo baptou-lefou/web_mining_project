@@ -44,7 +44,7 @@ Indicateurs :
 - **RMSE** : racine de la moyenne des erreurs au carré ; pénalise davantage les grandes erreurs.
 - **R²** : coefficient de détermination ; plus élevé = meilleur, avec 1 pour une prédiction parfaite.
 
-Les résultats et paramètres des expériences sont enregistrés dans `results/8_experiments/`. Le script est `src/p8_experiments/baseline.py`.
+Les résultats et paramètres sont enregistrés dans `results/8_experiments/baseline/`. Le script est `src/p8_experiments/baseline.py`.
 
 ## 5. Enrichissement Wikipédia
 
@@ -112,10 +112,10 @@ src/
   p3_scraping/                  # collectes : lrclib, listenbrainz, wikipedia
   p4_common_dataset/            # tri des paroles, morceaux communs à toutes les sources, train / test
   p5_features/                  # variables tirées directement des données (métriques des paroles)
-  p6_text_mining/               # préparation des textes, vecteurs TF-IDF, Doc2Vec et BERT, fine-tuning de BERT (paroles)
+  p6_text_mining/               # préparation des textes, vecteurs TF-IDF, Doc2Vec et BERT, fine-tuning de BERT
   p7_link_analysis/             # graphe d'artistes (à venir)
-  p8_experiments/               # baseline et expériences enrichies
-  outils/                       # configuration, modèles et fonctions communes
+  p8_experiments/               # la baseline, puis ce qu'apportent les 12 variables et les textes
+  outils/                       # configuration, modèles, évaluation, figures et fonctions communes
 scripts/                       # tests des API, lancés une fois (hors pipeline)
 data/                          # 1_raw, 2_clean, 3_scraped, 4_common_dataset, 5_features, 6_text_mining
 results/                       # même numérotation que src/

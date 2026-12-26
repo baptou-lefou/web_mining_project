@@ -4,8 +4,8 @@
 
 | | |
 |---|---|
-| **Script** | `src/p6_text_mining/biographies_bert.py` |
-| **Lancement** | `uv run python src/p6_text_mining/biographies_bert.py` (moins de 2 minutes avec une carte graphique) |
+| **Script** | `src/p6_text_mining/bert_vectors.py`, le même que pour les paroles |
+| **Lancement** | `uv run python src/p6_text_mining/bert_vectors.py` (moins de 2 minutes pour les biographies, avec une carte graphique) |
 | **Entrées** | `data/3_scraped/wikipedia/artists_wikipedia.csv` (biographies, partie 3) et `data/4_common_dataset/common_dataset.csv` (liste des artistes) |
 | **Sortie** | `data/6_text_mining/biographies_bert.parquet` : `main_artist` et les 256 nombres de BERT (`bert_0` à `bert_255`), une ligne par artiste |
 
@@ -21,7 +21,7 @@ save_vectors()       BERT lit chaque biographie  ->  256 nombres par artiste
 | Fonction | Rôle |
 |---|---|
 | `load_biographies` | Lit la biographie de chaque artiste du jeu commun. C'est le début de sa page Wikipédia (109 mots en médiane) |
-| `save_vectors` | Fait lire les biographies à BERT, puis enregistre les vecteurs. Le calcul lui-même est `compute_vectors`, la fonction déjà utilisée pour les paroles |
+| `save_vectors` | Fait lire les biographies à BERT, puis enregistre les vecteurs. C'est la fonction déjà utilisée pour les paroles |
 
 Si le fichier de sortie existe déjà, il n'est pas recalculé. Pour le refaire, il faut le supprimer.
 
@@ -41,24 +41,24 @@ Avec 256 colonnes, XGBoost peut donc s'en servir pour reconnaître un artiste et
 
 **Oui.** BERT est déjà entraîné et on ne le modifie pas : le vecteur d'une biographie ne dépend que de son texte. Il est donc le même dans tous les plis.
 
-La PCA, elle, apprend sur les biographies. Elle est donc réapprise dans chaque pli, dans les scripts de la partie 8.
+La PCA, elle, apprend sur les biographies. Elle est donc réapprise dans chaque pli, dans le script de la partie 8.
 
 ---
 
 ## Ce que ça apporte à XGBoost
 
-Mesuré dans la partie 8 (expérience [`baseline_vs_biographies`](../../8_experiments/baseline_vs_biographies/interpretation.md)), en plus de la baseline et des 12 variables des paroles :
+Mesuré dans la partie 8 (expérience [`baseline_vs_texts`](../../8_experiments/baseline_vs_texts/interpretation.md)), en plus de la baseline et des 12 variables des paroles :
 
-| Ce qu'on ajoute | Colonnes | RMSE en CV | Effet sur l'erreur | Plis améliorés | RMSE test |
-|---|---:|---:|---:|---:|---:|
-| Rien (sans biographie) | – | **0,1248** | – | – | **0,1274** |
-| Les 256 nombres de BERT | 256 | 0,1284 | +2,9 % | 0 sur 5 | 0,1296 |
-| Une PCA qui garde 90 % de la variance | 150 | 0,1273 | +2,0 % | 1 sur 5 | 0,1278 |
-| Une PCA qui garde 80 % de la variance | 108 | 0,1276 | +2,2 % | 1 sur 5 | 0,1283 |
+| Ce qu'on ajoute | Colonnes | RMSE en CV | Effet sur l'erreur | Plis améliorés |
+|---|---:|---:|---:|---:|
+| Rien (sans biographie) | – | **0,1248** | – | – |
+| Les 256 nombres de BERT | 256 | 0,1284 | +2,9 % | 0 sur 5 |
+| Une PCA qui garde 90 % de la variance | 150 | 0,1273 | +2,0 % | 1 sur 5 |
+| Une PCA qui garde 80 % de la variance | 108 | 0,1276 | +2,2 % | 1 sur 5 |
 
 **La biographie n'aide pas** une fois les 12 variables présentes. La PCA limite la perte, sans la supprimer.
 
-C'est aussi le cas quand on ajoute la biographie à un modèle qui lit déjà les paroles, avec [Doc2Vec](../../8_experiments/baseline_vs_doc2vec_biographies/interpretation.md) ou avec le [BERT fine-tuné](../../8_experiments/baseline_vs_best_texts/interpretation.md).
+C'est aussi le cas quand on ajoute la biographie à un modèle qui lit déjà les paroles, avec Doc2Vec ou avec le BERT fine-tuné : l'erreur augmente de 2,5 % et de 2,7 %.
 
 ## Limites
 

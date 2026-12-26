@@ -23,21 +23,12 @@ STEPS = {
     "lyrics_preprocessing": "p6_text_mining/lyrics_preprocessing.py",
     "lyrics_tfidf": "p6_text_mining/lyrics_tfidf.py",
     "lyrics_doc2vec": "p6_text_mining/lyrics_doc2vec.py",
-    "lyrics_bert": "p6_text_mining/lyrics_bert.py",
+    "bert_vectors": "p6_text_mining/bert_vectors.py",
     "lyrics_bert_finetuned": "p6_text_mining/lyrics_bert_finetuned.py",
-    "biographies_bert": "p6_text_mining/biographies_bert.py",
     # partie 7 (link analysis) : à venir
     "baseline": "p8_experiments/baseline.py",
     "baseline_vs_lyrics_features": "p8_experiments/baseline_vs_lyrics_features.py",
-    "baseline_vs_lyrics_tfidf": "p8_experiments/baseline_vs_lyrics_tfidf.py",
-    "baseline_vs_lyrics_doc2vec": "p8_experiments/baseline_vs_lyrics_doc2vec.py",
-    "baseline_vs_lyrics_bert": "p8_experiments/baseline_vs_lyrics_bert.py",
-    "baseline_vs_lyrics_bert_finetuned": "p8_experiments/baseline_vs_lyrics_bert_finetuned.py",
-    "baseline_vs_lyrics_pca": "p8_experiments/baseline_vs_lyrics_pca.py",
-    "baseline_vs_biographies": "p8_experiments/baseline_vs_biographies.py",
-    "baseline_vs_doc2vec_biographies": "p8_experiments/baseline_vs_doc2vec_biographies.py",
-    "baseline_vs_best_texts": "p8_experiments/baseline_vs_best_texts.py",
-    "summary": "p8_experiments/summary.py",
+    "baseline_vs_texts": "p8_experiments/baseline_vs_texts.py",
 }
 
 # Collectes sur le web : plusieurs heures, donc seulement si on les demande par leur nom

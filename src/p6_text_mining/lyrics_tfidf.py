@@ -18,12 +18,13 @@ Besoins :
 
 Pas de fuite vers le test : les mots et leurs IDF sont appris sur le train seulement, puis
 appliqués à tous les morceaux. Dans une validation croisée, l'expérience
-baseline_vs_lyrics_tfidf.py rappelle learn_tfidf() sur la partie entraînement de chaque pli.
+baseline_vs_texts.py rappelle learn_tfidf() sur la partie entraînement de chaque pli.
 
 Sorties :
   - data/6_text_mining/lyrics_tfidf.parquet : track_id + une colonne tfidf_<mot> par mot gardé
   - results/6_text_mining/lyrics/
       max_features_choice.csv  ce que couvre chaque nombre de mots possible (+ image)
+      tfidf_coverage.png       la même chose en courbe, avec le choix de 1 000 mots
 """
 import sys
 from pathlib import Path
@@ -34,7 +35,8 @@ from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))  # dossier src/, pour importer outils et les autres parties
 from outils import config, viz  # noqa: E402
-from outils.display import print_part, print_section, print_table  # noqa: E402
+from outils.display import print_part, print_section  # noqa: E402
+from outils.files import check_file, save_table  # noqa: E402
 from p6_text_mining.lyrics_preprocessing import MAX_DF, MIN_DF  # noqa: E402
 
 PART_TITLE = "PARTIE 6 : TF-IDF DES PAROLES"
@@ -51,16 +53,14 @@ WORD = r"\S+"   # un mot = tout ce qui est entre deux espaces (les lemmes sont d
 #     apprenne quelque chose de fiable. Avec 5 000 mots, on descendrait à 21 fois ;
 #   - XGBoost reste rapide : son temps de calcul augmente avec le nombre de colonnes.
 # C'est un compromis entre information et taille, pas un optimum exact : 1 500 se défendrait aussi.
+# Ce choix ne regarde pas la danceability. p8_experiments/baseline_vs_texts.py part de ces 1 000 mots, et
+# mesure si on peut les résumer en moins de colonnes.
 MAX_FEATURES_TESTED = [100, 300, 500, 1000, 2000, 5000]  # valeurs comparées dans le tableau
 
 
 def load_lemmas():
     """Les lemmes de chaque morceau de la table commune, avec son côté du découpage (train / test)."""
-    if not config.LYRICS_LEMMAS_PATH.exists():
-        raise FileNotFoundError(
-            f"Lemmes introuvables : {config.LYRICS_LEMMAS_PATH.relative_to(config.ROOT)}. "
-            "Lance d'abord : uv run python src/p6_text_mining/lyrics_preprocessing.py"
-        )
+    check_file(config.LYRICS_LEMMAS_PATH, "p6_text_mining/lyrics_preprocessing.py")
     common = pd.read_csv(config.COMMON_PATH, usecols=["track_id", "split"])
     lemmas = pd.read_parquet(config.LYRICS_LEMMAS_PATH)
     return common.merge(lemmas, on="track_id", how="left", validate="one_to_one")
@@ -72,19 +72,19 @@ def justify_max_features(train_texts):
     counts = CountVectorizer(token_pattern=WORD, min_df=MIN_DF, max_df=MAX_DF).fit_transform(train_texts)
     occurrences = np.sort(np.asarray(counts.sum(axis=0))[0])[::-1]
 
+    sizes = MAX_FEATURES_TESTED + [len(occurrences)]   # dernière ligne : tous les mots
     rows = []
-    for k in MAX_FEATURES_TESTED + [len(occurrences)]:   # dernière ligne : tous les mots
+    for k in sizes:
         rows.append({
             "max_features": k,
             "% des occurrences couvertes": occurrences[:k].sum() / occurrences.sum() * 100,
             "occurrences du mot le plus rare gardé": occurrences[k - 1],
         })
-    choice = pd.DataFrame(rows).round(1)
-
-    print_table(choice.set_index("max_features"),
-                f"Nombre de mots gardés (retenu : {config.TFIDF_MAX_FEATURES}, dernière ligne : tous)", decimals=1)
-    choice.to_csv(config.TEXT_MINING_DIR / "max_features_choice.csv", index=False)
-    viz.render_table(choice, config.TEXT_MINING_DIR, "max_features_choice.png")
+    save_table(pd.DataFrame(rows).round(1),
+               f"Nombre de mots gardés (retenu : {config.TFIDF_MAX_FEATURES}, dernière ligne : tous)",
+               config.TEXT_MINING_DIR, "max_features_choice")
+    coverage = occurrences.cumsum() / occurrences.sum()   # avec 1 mot, puis 2, puis 3...
+    viz.plot_tfidf_coverage(coverage, sizes, config.TFIDF_MAX_FEATURES, config.TEXT_MINING_DIR)
 
 
 def learn_tfidf(train_texts):
@@ -133,7 +133,6 @@ def save_vectors(df, vectorizer):
 if __name__ == "__main__":
     print_part(PART_TITLE)
     print_section("Construction des vecteurs")
-    config.TEXT_MINING_DIR.mkdir(parents=True, exist_ok=True)
     df = load_lemmas()
 
     # Paroles du train, sans les instrumentaux

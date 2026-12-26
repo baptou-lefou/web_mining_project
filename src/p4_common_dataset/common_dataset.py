@@ -31,8 +31,9 @@ import pandas as pd
 from sklearn.model_selection import StratifiedGroupKFold
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))  # dossier src/, pour importer outils et les autres parties
-from outils import config, viz  # noqa: E402
-from outils.display import print_part, print_section, print_table  # noqa: E402
+from outils import config  # noqa: E402
+from outils.display import print_part, print_section  # noqa: E402
+from outils.files import check_file, save_table  # noqa: E402
 from p2_clean.clean import log_step  # noqa: E402  même journal que le nettoyage de la partie 2
 
 PART_TITLE = "PARTIE 4 : JEU DE DONNÉES COMMUN"
@@ -56,11 +57,10 @@ LB_TRACK_COLUMNS = {"first_release_date": "lb_release_date", "total_listen_count
 def load_sources():
     """Lit les tables de chaque source. Renvoie (tracks, lyrics, wikipedia, lb_artists, lb_tracks)."""
     listenbrainz = config.LISTENBRAINZ_DIR / "parquet"
-    for path in [config.CLEAN_PATH, config.LYRICS_CLEAN_PATH, config.WIKIPEDIA_ARTISTS_PATH,
-                 listenbrainz / "artists.parquet"]:
-        if not path.exists():
-            raise FileNotFoundError(f"Fichier introuvable : {path.relative_to(config.ROOT)}. "
-                                    "Voir les besoins au début de ce script.")
+    check_file(config.CLEAN_PATH, "p2_clean/clean.py")
+    check_file(config.LYRICS_CLEAN_PATH, "p4_common_dataset/lyrics_clean.py")
+    check_file(config.WIKIPEDIA_ARTISTS_PATH, "p3_scraping/wikipedia.py")
+    check_file(listenbrainz / "artists.parquet", "p3_scraping/listenbrainz.py")
 
     tracks = pd.read_csv(config.CLEAN_PATH)
     lyrics = pd.read_parquet(config.LYRICS_CLEAN_PATH, columns=["track_id", "is_instrumental"])
@@ -166,17 +166,10 @@ def build_common_dataset():
     df = add_split(df)
 
     report = pd.DataFrame(log, columns=["étape", "lignes retirées", "lignes restantes", "motif"])
-    print_table(report.set_index("étape"), "Journal : morceaux retirés par chaque source")
+    save_table(report, "Journal : morceaux retirés par chaque source", config.COMMON_DIR, "common_log")
 
     print_section("Contrôle des colonnes")
-    columns = check_dataset(df)
-    print_table(columns.set_index("colonne"), "Colonnes de la table commune")
-
-    config.COMMON_DIR.mkdir(parents=True, exist_ok=True)
-    report.to_csv(config.COMMON_DIR / "common_log.csv", index=False)
-    columns.to_csv(config.COMMON_DIR / "columns_check.csv", index=False)
-    viz.render_table(report, config.COMMON_DIR, "common_log.png")
-    viz.render_table(columns, config.COMMON_DIR, "columns_check.png")
+    save_table(check_dataset(df), "Colonnes de la table commune", config.COMMON_DIR, "columns_check")
 
     df.to_csv(config.COMMON_PATH, index=False)
     print(f"\nTable livrée : {len(df)} lignes, {df.shape[1]} colonnes -> {config.COMMON_PATH.relative_to(config.ROOT)}")

@@ -20,6 +20,7 @@ import pandas as pd
 sys.path.append(str(Path(__file__).resolve().parents[1]))  # dossier src/, pour importer outils
 from outils import config, viz  # noqa: E402
 from outils.display import print_part, print_section, print_table  # noqa: E402
+from outils.files import save_table  # noqa: E402
 
 #Paramètres liés uniquement à la partie d'exploration
 PART_TITLE = "PARTIE 1 : EXPLORATION DES DONNÉES BRUTES"
@@ -192,25 +193,22 @@ def diagnose(counts, df):
     une piste de nettoyage. Ce sont des constats : rien n'est modifié."""
     print_section("2. Problèmes identifiés")
     rows = [
-        ["Valeurs manquantes", counts["missing"], "Supprimer la ligne (titre, artiste, album absent)"],
-        ["Variables [0, 1] hors bornes", counts["out_of_bounds"], "Pas concerné"],
-        ["Durée < 20 s", counts["too_short"], "Supprimer (jingles, extraits)"],
-        ["Durée > 1 h", counts["too_long"], "Supprimer (podcasts, mix)"],
+        ["Valeurs manquantes", counts["missing"], "Supprimer la ligne (titre, artiste et album absents)"],
+        ["Variables hors de [0, 1], dont la danceability", counts["out_of_bounds"], "Aucun problème"],
+        ["Durée inférieure à 20 s", counts["too_short"], "Supprimer (jingles et extraits)"],
+        ["Durée supérieure à 1 h", counts["too_long"], "Supprimer (podcasts, bruit blanc et mix)"],
         ["Lignes entièrement identiques", counts["identical_rows"], "Garder une seule ligne"],
-        ["track_id en double", counts["duplicated_track_id"], "Garder le premier track id"],
-        ["track_id présents dans plusieurs genres", counts["several_genres"], "Genre tiré au hasard (pas le 1er par ordre alphabétique)"],
-        ["Même titre + artiste, track_id différents", counts["same_title_artist"], "Enlever les doublons"],
-        ["Artistes multiples (A;B;C)", counts["several_artists"], "Isoler l'artiste principal"],
+        ["Même morceau (même track_id) présent dans plusieurs genres", counts["duplicated_track_id"], "Garder un seul genre, au hasard"],
+        ["Même titre et mêmes artistes, mais plusieurs track_id différents", counts["same_title_artist"], "Garder la première occurrence"],
+        ["Plusieurs artistes (A;B;C)", counts["several_artists"], "Isoler l'artiste principal"],
     ]
     audit = pd.DataFrame(rows, columns=["problème détecté", "lignes concernées", "piste de nettoyage"])
     # Part du fichier brut, placée avant la piste de nettoyage
     n_rows = len(df)
     audit.insert(2, "% du brut", (100 * audit["lignes concernées"] / n_rows).round(2))
 
-    audit.to_csv(config.AUDIT_PATH, index=False)
-    print_table(audit, "Audit du fichier brut")
+    save_table(audit, "Audit du fichier brut", OUT_DIR, "explore_audit")
     print("À noter aussi : la colonne 'Unnamed: 0' est un ancien index, à supprimer.")
-    viz.render_table(audit, OUT_DIR, "explore_audit.png")
 
 
 # --- 4. Figures -----------------------------------------------------------------

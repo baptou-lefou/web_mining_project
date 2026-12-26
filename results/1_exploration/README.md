@@ -90,17 +90,16 @@ Chaque sous-partie s'affiche dans le terminal sous un titre numéroté :
 
 | Problème détecté | Lignes concernées | % du brut | Piste de nettoyage (appliquée en partie 2) |
 |---|---:|---:|---|
-| Valeurs manquantes | 1 | 0,00 | Supprimer la ligne |
-| Variables [0, 1] hors bornes | 0 | 0,00 | Pas concerné |
-| Durée < 20 s | 7 | 0,01 | Supprimer (jingles, extraits) |
-| Durée > 1 h | 16 | 0,01 | Supprimer (podcasts, mix) |
+| Valeurs manquantes | 1 | 0,00 | Supprimer la ligne (titre, artiste et album absents) |
+| Variables hors de [0, 1], dont la danceability | 0 | 0,00 | Aucun problème |
+| Durée inférieure à 20 s | 7 | 0,01 | Supprimer (jingles et extraits) |
+| Durée supérieure à 1 h | 16 | 0,01 | Supprimer (podcasts, bruit blanc et mix) |
 | Lignes entièrement identiques | 450 | 0,39 | Garder une seule ligne |
-| `track_id` en double | 24 259 | 21,28 | Garder un seul `track_id` |
-| `track_id` présents dans plusieurs genres | 40 210 | 35,27 | Genre tiré au hasard |
-| Même titre + artiste, `track_id` différents | 8 534 | 7,49 | Enlever les doublons |
-| Artistes multiples (A;B;C) | 30 075 | 26,38 | Isoler l'artiste principal |
+| Même morceau (même `track_id`) présent dans plusieurs genres | 24 259 | 21,28 | Garder un seul genre, au hasard |
+| Même titre et mêmes artistes, mais plusieurs `track_id` différents | 8 534 | 7,49 | Garder la première occurrence |
+| Plusieurs artistes (A;B;C) | 30 075 | 26,38 | Isoler l'artiste principal |
 
-Un même morceau peut avoir plusieurs problèmes : on ne peut donc pas additionner les lignes.
+Un même morceau peut avoir plusieurs problèmes : on ne peut donc pas additionner les lignes. Pour les doublons, on compte les lignes **en trop** : un morceau présent 9 fois compte pour 8, car on en garde une.
 
 ### `make_figures(df)`
 
@@ -139,7 +138,7 @@ Ces modules servent à toutes les parties. Ils sont décrits ici une fois pour t
 
 ### `config.py` : les réglages communs
 
-Il n'est jamais lancé : chaque partie l'importe (`from outils import config`). Tous les chemins, la graine et les règles y sont réunis, pour que chaque partie utilise exactement les mêmes. Ceux qui servent ici : `RAW_DATA_DIR`, `RAW_PATH`, `KAGGLE_DATASET`, `EXPLORATION_DIR`, `AUDIT_PATH`, `TARGET`, `UNIT_COLUMNS`, `MIN_DURATION_MS` (20 000 ms), `MAX_DURATION_MS` (3 600 000 ms).
+Il n'est jamais lancé : chaque partie l'importe (`from outils import config`). Tous les chemins, la graine et les règles y sont réunis, pour que chaque partie utilise exactement les mêmes. Ceux qui servent ici : `RAW_DATA_DIR`, `RAW_PATH`, `KAGGLE_DATASET`, `EXPLORATION_DIR`, `TARGET`, `UNIT_COLUMNS`, `MIN_DURATION_MS` (20 000 ms), `MAX_DURATION_MS` (3 600 000 ms).
 
 ### `display.py` : l'affichage dans le terminal
 
@@ -152,12 +151,19 @@ Il n'est jamais lancé : chaque partie l'importe (`from outils import config`). 
 
 À son import, le module passe aussi la sortie du terminal en UTF-8 : sans cela, les accents et les bordures s'affichent mal sous Windows.
 
+### `files.py` : vérifier un fichier, enregistrer un tableau
+
+| Fonction | Rôle |
+|---|---|
+| `check_file(path, script)` | Arrête le programme si un fichier n'existe pas encore, avec un message qui dit quel script le produit |
+| `save_table(df, title, out_dir, name)` | Affiche un tableau dans le terminal, puis l'enregistre en CSV et en image (`<name>.csv` et `<name>.png`) |
+
 ### `viz.py` : figures et tableaux en image
 
 | Fonction | Rôle |
 |---|---|
 | `_save(fig, out_dir, filename)` | Enregistre une figure (dossier créé si besoin, 150 dpi, bords non coupés), la ferme et affiche son chemin |
-| `render_table(df, out_dir, filename)` | Enregistre un tableau en image, avec les mêmes nombres mis en forme que dans le terminal (`format_value`) |
+| `render_table(df, out_dir, filename)` | Utilisée par `save_table` : enregistre un tableau en image, avec les mêmes nombres mis en forme que dans le terminal (`format_value`) |
 | `plot_…` | Les fonctions de figures, décrites avec la partie qui les utilise |
 
 `matplotlib.use("Agg")` permet de créer les figures sans ouvrir de fenêtre.

@@ -8,9 +8,8 @@ Besoins :
 
 Étapes :
   1. extract_features() : une ligne de métriques par morceau (volume, répétition,
-     style, sentiment, rythme, indicateur). Chaque métrique est ensuite comparée à
-     la danceability (check_feature) ;
-  2. summarize_features() : tableau récapitulatif des corrélations et graphique.
+     style, sentiment, rythme, indicateur) ;
+  2. summarize_features() : corrélation de chaque métrique avec la danceability (tableau et graphique).
 
 Tout est calculé morceau par morceau : rien n'est appris sur l'ensemble des
 morceaux, donc aucune fuite vers le test.
@@ -29,6 +28,7 @@ from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 sys.path.append(str(Path(__file__).resolve().parents[1]))  # dossier src/, pour importer outils et les autres parties
 from outils import config, viz  # noqa: E402
 from outils.display import print_part, print_section, print_table  # noqa: E402
+from outils.files import check_file  # noqa: E402
 from p4_common_dataset.lyrics_clean import clean_text  # noqa: E402
 
 PART_TITLE = "PARTIE 5 : VARIABLES TIRÉES DES PAROLES"
@@ -183,11 +183,7 @@ def vocal_coverage(times, duration_s):
 def extract_features():
     """Une ligne par morceau de la table commune : track_id + métriques.
     Chaque valeur ne dépend que des paroles du morceau lui-même."""
-    if not config.COMMON_PATH.exists():
-        raise FileNotFoundError(
-            f"Table commune introuvable : {config.COMMON_PATH.relative_to(config.ROOT)}. "
-            "Lance d'abord : uv run python src/p4_common_dataset/common_dataset.py"
-        )
+    check_file(config.COMMON_PATH, "p4_common_dataset/common_dataset.py")
     common = pd.read_csv(config.COMMON_PATH, usecols=["track_id"])
     df = common.merge(pd.read_parquet(config.LYRICS_CLEAN_PATH), on="track_id")  # seulement les morceaux communs
     features = df[["track_id"]].copy()
@@ -245,40 +241,10 @@ def extract_features():
     return features
 
 
-def check_feature(features, name):
-    """Affiche, pour une métrique : describe(), le nombre de NaN, la corrélation
-    de Spearman avec la danceability et 3 exemples (bas, médian, haut)."""
-    clean = pd.read_csv(config.COMMON_PATH, usecols=["track_id", "track_name", "main_artist", config.TARGET])
-    df = features[["track_id", name]].merge(clean, on="track_id")
-    if name != "is_instrumental":   # sinon la colonne est déjà là (c'est la métrique vérifiée)
-        lyrics = pd.read_parquet(config.LYRICS_CLEAN_PATH, columns=["track_id", "is_instrumental"])
-        df = df.merge(lyrics, on="track_id")
-    sung = df[df["is_instrumental"] == 0]
-
-    print_section(name)
-    print_table(df[name].describe(), f"describe() de {name}")
-    print(f"NaN : {df[name].isna().sum()} sur {len(df)} morceaux")
-
-    # Spearman : corrélation des rangs (ne suppose pas de relation linéaire)
-    corr = pd.DataFrame({
-        "morceaux": ["tous (instrumentaux compris)", "chantés seulement"],
-        "n": [df[name].notna().sum(), sung[name].notna().sum()],
-        "Spearman avec la danceability": [df[name].corr(df[config.TARGET], method="spearman"),
-                                          sung[name].corr(sung[config.TARGET], method="spearman")],
-    })
-    print_table(corr, f"Corrélation de {name} avec la danceability", decimals=3)
-
-    # 3 exemples parmi les morceaux chantés : 10 %, 50 % et 90 % des valeurs
-    ordered = sung.dropna(subset=[name]).sort_values(name).reset_index(drop=True)
-    examples = ordered.iloc[[int(q * (len(ordered) - 1)) for q in [0.1, 0.5, 0.9]]]
-    examples = examples[["track_name", "main_artist", name, config.TARGET]]
-    examples.index = ["bas (10 %)", "médian (50 %)", "haut (90 %)"]
-    print_table(examples, f"Exemples de {name}")
-
-
 def summarize_features(features):
     """Récapitulatif : corrélation de Spearman de chaque métrique avec la danceability,
-    de la plus forte à la plus faible (en valeur absolue). Tableau + graphique."""
+    de la plus forte à la plus faible (en valeur absolue). Tableau + graphique.
+    Spearman : corrélation des rangs (ne suppose pas de relation linéaire)."""
     clean = pd.read_csv(config.COMMON_PATH, usecols=["track_id", config.TARGET])
     df = features.merge(clean, on="track_id")
 
@@ -303,7 +269,4 @@ def summarize_features(features):
 # Appel par le fichier lui-même
 if __name__ == "__main__":
     print_part(PART_TITLE)
-    features = extract_features()
-    for name in features.columns.drop("track_id"):
-        check_feature(features, name)
-    summarize_features(features)
+    summarize_features(extract_features())

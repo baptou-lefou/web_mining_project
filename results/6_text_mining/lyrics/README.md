@@ -1,6 +1,6 @@
 # Partie 6 : text mining des paroles
 
-> **En bref** : un modèle ne lit pas du texte, seulement des nombres. Cette partie transforme les paroles de chaque chanson en un vecteur, de trois façons différentes, puis essaie d'aller plus loin avec BERT. Le **TF-IDF** donne 1 000 poids, un par mot. **Doc2Vec** donne 50 nombres appris par un petit réseau de neurones. Ces deux méthodes partent de mots propres, préparés par le **prétraitement**. **BERT** lit directement les phrases et donne 256 nombres. Enfin, un **BERT fine-tuné** sur nos chansons donne un seul nombre : la danceability qu'il devine à partir des paroles. Pour que ce nombre soit honnête, il est calculé par [cross-fitting](#le-cross-fitting--pourquoi-6-bert-).
+> **En bref** : un modèle ne lit pas du texte, seulement des nombres. Cette partie transforme les paroles de chaque chanson en un vecteur, de trois façons différentes, puis essaie d'aller plus loin avec BERT. Le **TF-IDF** donne 1 000 poids, un par mot. **Doc2Vec** donne 100 nombres appris par un petit réseau de neurones. Ces deux méthodes partent de mots propres, préparés par le **prétraitement**. **BERT** lit directement les phrases et donne 256 nombres. Enfin, un **BERT fine-tuné** sur nos chansons donne un seul nombre : la danceability qu'il devine à partir des paroles. Pour que ce nombre soit honnête, il est calculé par [cross-fitting](#le-cross-fitting--pourquoi-6-bert-).
 
 ## Les cinq scripts et leur rôle
 
@@ -8,8 +8,8 @@
 |---|---|---|---|---|---|
 | 1. `lyrics_preprocessing.py` | Préparer le texte | Les paroles brutes (`lyrics_clean.parquet`, partie 4) | `lyrics_lemmas.parquet` : une suite de mots propres | Exercice 6 | 1 min 30 |
 | 2. `lyrics_tfidf.py` | Compter les mots importants | Les mots propres | `lyrics_tfidf.parquet` : 1 000 nombres, un par mot | Exercice 7 | 15 s |
-| 3. `lyrics_doc2vec.py` | Apprendre un résumé chiffré du texte | Les mots propres | `lyrics_doc2vec.parquet` : 50 nombres | Exercice 8a | 2 min |
-| 4. `lyrics_bert.py` | Résumer le sens des phrases | Les paroles brutes | `lyrics_bert.parquet` : 256 nombres | Exercice 8b | 7 min avec une carte graphique |
+| 3. `lyrics_doc2vec.py` | Apprendre un résumé chiffré du texte | Les mots propres | `lyrics_doc2vec.parquet` : 100 nombres | Exercice 8a | 2 min |
+| 4. `bert_vectors.py` | Résumer le sens des phrases | Les paroles brutes (et les [biographies](../biographies/README.md)) | `lyrics_bert.parquet` : 256 nombres | Exercice 8b | 7 min avec une carte graphique, et moins de 2 min pour les biographies |
 | 5. `lyrics_bert_finetuned.py` | Entraîner BERT à prédire la danceability | Les paroles brutes et la danceability | `lyrics_bert_finetuned.parquet` : 1 nombre | Notebook `3_fine_tuning`, plus le cross-fitting | 2 h avec une carte graphique (obligatoire) |
 
 Chaque script se lance avec `uv run python src/p6_text_mining/<script>`, et les sorties vont dans `data/6_text_mining/`.
@@ -17,7 +17,7 @@ Chaque script se lance avec `uv run python src/p6_text_mining/<script>`, et les 
 **Un exemple** avec « I'm dancing, oh! » :
 - le prétraitement donne `dance oh` ;
 - le TF-IDF donne un nombre positif pour `tfidf_dance` et `tfidf_oh`, et 0 pour les 998 autres mots ;
-- Doc2Vec donne 50 nombres, calculés à partir de `dance oh` ;
+- Doc2Vec donne 100 nombres, calculés à partir de `dance oh` ;
 - BERT donne 256 nombres, calculés à partir de la phrase entière ;
 - le BERT fine-tuné lit la même phrase et donne un seul nombre : la danceability qu'il devine.
 
@@ -35,7 +35,7 @@ Le prétraitement est séparé parce qu'il sert au TF-IDF et à Doc2Vec : on peu
 
 **Pourquoi ne pas prendre seulement les lignes du pli ?** Parce que les nombres eux-mêmes ont été calculés avec tout le train, donc aussi avec les chansons qu'on veut évaluer. C'est comme des notes exprimées en écart à la moyenne de la classe : si on retire 5 élèves du tableau, leurs notes ont quand même compté dans la moyenne.
 
-**Ce qu'on fait à la place** : les expériences de la partie 8 relisent les mots propres, puis réapprennent la méthode sur la partie entraînement de chaque pli : `learn_tfidf()` dans `baseline_vs_lyrics_tfidf.py`, `learn_doc2vec()` dans `baseline_vs_lyrics_doc2vec.py`. Elles ne lisent donc jamais `lyrics_tfidf.parquet` ni `lyrics_doc2vec.parquet`. Ces deux fichiers servent à explorer les vecteurs, par exemple pour voir les mots importants d'une chanson. Pour BERT, `baseline_vs_lyrics_bert.py` relit directement `lyrics_bert.parquet`, et `baseline_vs_lyrics_bert_finetuned.py` relit `lyrics_bert_finetuned.parquet`. Quand on réduit un vecteur avec une PCA (`baseline_vs_lyrics_pca.py`), la PCA apprend elle aussi sur les chansons : elle est refaite dans chaque pli.
+**Ce qu'on fait à la place** : l'expérience de la partie 8 (`baseline_vs_texts.py`) relit les mots propres, puis réapprend la méthode sur la partie entraînement de chaque pli, avec `learn_tfidf()` et `learn_doc2vec()`. Elle n'évalue donc jamais un modèle avec `lyrics_tfidf.parquet` ni `lyrics_doc2vec.parquet`. Ces deux fichiers servent à explorer les vecteurs, par exemple pour voir les mots importants d'une chanson. Pour BERT, elle relit directement `lyrics_bert.parquet` et `lyrics_bert_finetuned.parquet`. Quand on réduit un vecteur avec une PCA, la PCA apprend elle aussi sur les chansons : elle est refaite dans chaque pli.
 
 ---
 
@@ -45,14 +45,14 @@ Le prétraitement est séparé parce qu'il sert au TF-IDF et à Doc2Vec : on peu
 |---|---|---|---:|
 | – | – | Texte brut, coupé aux espaces | 112 979 |
 | 1 | `describe_corpus` | Décrit le corpus : taille, provenance, doublons, qualité. Ne change rien | – |
-| 2a | `clean_documents` | Minuscules, contractions développées (« can't » → « can not »), ponctuation, chiffres et alphabets non latins retirés | 44 622 |
-| 2b | `tokenize_documents` | Coupe le texte en mots avec `nltk.word_tokenize` | 44 618 |
+| 2a | `normalize_text` | Minuscules, contractions développées (« can't » → « can not »), ponctuation, chiffres et alphabets non latins retirés | 44 622 |
+| 2b | `nltk.word_tokenize` | Coupe le texte en mots (fonction de la bibliothèque nltk) | 44 618 |
 | 2c | `remove_stopwords` | Retire les mots vides (the, you, and…) et les lettres seules | 44 455 |
 | 2d | `lemmatize_documents` | Ramène chaque mot à sa forme de base (« dancing » → « dance ») avec WordNet | 34 808 |
-| 2e | `filter_by_frequency` | Choisit les seuils de fréquence, réutilisés par le script 2 (et le minimum de 5 par le script 3) | 9 159 |
+| 2e | `justify_frequency` | Choisit les seuils de fréquence, réutilisés par le script 2 (et le minimum de 5 par le script 3) | 9 159 |
 | – | `save_lemmas` | Enregistre les mots de l'étape 2d. Pas ceux de 2e : le filtre doit pouvoir être refait dans chaque pli d'une validation croisée | – |
 
-**Les choix**
+**Les choix** : trois fonctions, `justify_vocalises`, `justify_lemmatization` et `justify_frequency`, produisent les tableaux qui montrent d'où ils viennent. Elles ne changent pas les mots enregistrés.
 
 | Choix | Pourquoi | Tableau |
 |---|---|---|
@@ -70,11 +70,11 @@ Le prétraitement est séparé parce qu'il sert au TF-IDF et à Doc2Vec : on peu
 | Fonction | Rôle |
 |---|---|
 | `load_lemmas` | Lit les mots propres du script 1 |
-| `justify_max_features` | Produit le tableau qui justifie les 1 000 mots |
+| `justify_max_features` | Produit le tableau et la figure qui justifient les 1 000 mots |
 | `learn_tfidf` | Apprend les 1 000 mots et leurs IDF, sur le train seulement |
 | `save_vectors` | Calcule le vecteur de tous les morceaux et l'enregistre |
 
-**Pas de fuite vers le test** : les mots et leurs IDF sont appris sur le train seulement. Dans une validation croisée, l'expérience `baseline_vs_lyrics_tfidf.py` rappelle `learn_tfidf` sur la partie entraînement de chaque pli.
+**Pas de fuite vers le test** : les mots et leurs IDF sont appris sur le train seulement. Dans une validation croisée, l'expérience `baseline_vs_texts.py` rappelle `learn_tfidf` sur la partie entraînement de chaque pli.
 
 **Lignes à zéro** : 2 964 morceaux, soit les 2 958 instrumentaux et 6 morceaux chantés qui n'ont aucun des 1 000 mots.
 
@@ -132,6 +132,8 @@ On classe les mots du plus fréquent au plus rare, et on regarde ce qu'on garde 
 | 2 000 | 91,1 % | 95 |
 | 9 159 (tous) | 100 % | 5 |
 
+![Part du texte couverte selon le nombre de mots gardés](tfidf_coverage.png)
+
 **Comment lire la ligne 1 000** : en gardant les 1 000 mots les plus fréquents, on garde 83,3 % du texte du train qui reste après le prétraitement (sans les mots vides ni les mots trop rares ou trop répandus, et en comptant les répétitions). Le moins fréquent de ces 1 000 mots y apparaît encore 275 fois.
 
 Les 1 000 mots les plus fréquents couvrent l'essentiel du texte, et chacun est assez fréquent pour que le modèle apprenne dessus. En garder 2 000 doublerait la taille des vecteurs pour couvrir 8 points de plus. C'est un compromis, pas un optimum exact.
@@ -146,14 +148,14 @@ Un unigramme est un mot seul (« let »), un bigramme une suite de deux mots («
 
 C'est un choix raisonné : le code ne compare pas les deux versions.
 
-### Pourquoi ne pas réduire les 1 000 colonnes avec une PCA ?
+### Peut-on résumer ces 1 000 colonnes ?
 
-Une **PCA** (analyse en composantes principales) résume beaucoup de colonnes en quelques-unes, appelées composantes. On ne l'utilise pas sur le TF-IDF, pour deux raisons :
+Oui, avec une **SVD tronquée**, aussi appelée LSA. Elle résume les 1 000 mots en quelques colonnes, en regroupant ceux qui apparaissent dans les mêmes chansons. Cette méthode n'est pas dans le cours : la [documentation de scikit-learn](https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.TruncatedSVD.html) la conseille pour réduire un TF-IDF.
 
-1. **Une colonne du TF-IDF a un sens : c'est un mot.** XGBoost coupe sur une colonne à la fois. Il peut donc poser une question simple, comme « la chanson contient-elle le mot *dance* ? ». Une composante mélange les 1 000 mots, et cette question n'est plus possible. [Grinsztajn et al. (2022)](https://arxiv.org/abs/2207.08815) le montrent sur d'autres données : quand on mélange les colonnes entre elles, les modèles à base d'arbres perdent leur avantage.
-2. **La PCA commence par centrer les données.** Les zéros du TF-IDF (« ce mot est absent ») deviennent alors d'autres nombres. Pour réduire un TF-IDF, la [documentation de scikit-learn](https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.TruncatedSVD.html) présente une autre méthode, qui ne centre pas : la SVD tronquée, aussi appelée LSA.
+- **Pourquoi pas une PCA ?** Les deux méthodes se ressemblent beaucoup, mais la PCA commence par centrer les données. Les zéros du TF-IDF (« ce mot est absent ») deviendraient alors d'autres nombres. La SVD, elle, garde les zéros.
+- **Ce qu'on perd** : une colonne du TF-IDF est un mot, donc on sait ce qu'elle veut dire. XGBoost peut demander « la chanson contient-elle le mot *dance* ? ». Une colonne de la SVD mélange plusieurs mots, et cette question n'est plus possible. [Grinsztajn et al. (2022)](https://arxiv.org/abs/2207.08815) montrent, sur d'autres données, que les modèles à base d'arbres perdent leur avantage quand on mélange les colonnes.
 
-C'est un choix raisonné : le code ne teste pas la PCA sur le TF-IDF. Les colonnes de Doc2Vec et de BERT, elles, n'ont aucun sens prises une par une. Pour ces deux vecteurs, la PCA est testée dans la [partie 8](../../8_experiments/README.md) (`baseline_vs_lyrics_pca`).
+Les deux versions sont donc comparées dans la [partie 8](../../8_experiments/README.md#quelle-version-de-chaque-texte-garder-) (`baseline_vs_texts.py`). Le script d'ici enregistre seulement les 1 000 mots.
 
 ---
 
@@ -163,12 +165,12 @@ C'est un choix raisonné : le code ne teste pas la PCA sur le TF-IDF. Les colonn
 
 | Fonction | Rôle |
 |---|---|
-| `learn_doc2vec` | Apprend le modèle, sur les 16 598 morceaux chantés du train |
+| `learn_doc2vec` | Apprend le modèle, sur les 16 598 morceaux chantés du train. Donne 100 nombres, ou la taille qu'on lui demande |
 | `compute_vectors` | Calcule le vecteur de chaque texte avec le modèle appris, qui ne change plus |
 | `save_vectors` | Enregistre les vecteurs de tous les morceaux |
 | `fixed_hash` | Rend le résultat reproductible (voir plus bas) |
 
-**Pas de fuite vers le test** : le modèle est appris sur le train seulement, comme le TF-IDF. Dans une validation croisée, l'expérience `baseline_vs_lyrics_doc2vec.py` rappelle `learn_doc2vec` sur la partie entraînement de chaque pli.
+**Pas de fuite vers le test** : le modèle est appris sur le train seulement, comme le TF-IDF. Dans une validation croisée, l'expérience `baseline_vs_texts.py` rappelle `learn_doc2vec` sur la partie entraînement de chaque pli.
 
 **Le train passe aussi par `infer_vector`** : le modèle garde déjà un vecteur pour chaque texte du train, mais pas pour ceux du test. On recalcule donc tous les vecteurs de la même façon, pour que train et test soient comparables.
 
@@ -191,11 +193,11 @@ Attention au nom : PV-D**BOW** ressemble à C**BOW**, mais il correspond à Skip
 
 ### Pourquoi ces réglages ?
 
-- **50 dimensions** : le train compte 16 598 textes, ce qui est peu pour un réseau de neurones. Un vecteur court demande moins d'exemples pour être bien appris.
-- **20 lectures des textes** : pour la même raison, le modèle doit relire les textes plusieurs fois.
+- **100 dimensions** : c'est la valeur par défaut de gensim, donc un point de départ. La [partie 8](../../8_experiments/README.md#quelle-version-de-chaque-texte-garder-) essaie ensuite des vecteurs de plus en plus courts, et garde 12 nombres.
+- **20 lectures des textes** : le train compte 16 598 textes, ce qui est peu pour un réseau de neurones. Le modèle doit donc les relire plusieurs fois.
 - **Mots vus au moins 5 fois** : même seuil que le TF-IDF. Le modèle connaît ainsi 12 418 mots.
 
-Ce sont des choix raisonnés : le code ne les compare pas à d'autres valeurs.
+Le nombre de dimensions est testé dans la partie 8. Les deux autres réglages sont des choix raisonnés : le code ne les compare pas à d'autres valeurs.
 
 **Différence avec le TF-IDF** : une dimension de Doc2Vec n'a pas de sens lisible, alors qu'une colonne du TF-IDF correspond à un mot.
 
@@ -208,9 +210,9 @@ Ce sont des choix raisonnés : le code ne les compare pas à d'autres valeurs.
 | Fonction | Rôle |
 |---|---|
 | `load_lyrics` | Lit les paroles brutes de chaque morceau |
+| `load_biographies` | Lit la biographie de chaque artiste ([README des biographies](../biographies/README.md)) |
 | `justify_model` | Produit le tableau qui justifie le choix du modèle |
-| `compute_vectors` | Calcule le vecteur de chaque chanson avec le modèle |
-| `save_vectors` | Enregistre les vecteurs de tous les morceaux |
+| `save_vectors` | Calcule le vecteur de chaque texte avec le modèle, puis les enregistre. Elle sert deux fois : pour les paroles, puis pour les biographies |
 
 **Il lit le texte brut, pas les lemmes** : il a besoin des mots vides, de l'ordre des mots et de la ponctuation. Avec les lemmes, « I do not love you » deviendrait « love ».
 
@@ -244,8 +246,8 @@ Le modèle décrit chaque chanson avec 768 nombres. On ne garde que les **256 pr
 1. **Le modèle est prévu pour.** Il a été entraîné avec la méthode *Matryoshka*, du nom des poupées russes : l'essentiel de l'information est placé dans les premiers nombres, et les suivants ajoutent des détails. 256 est la taille réduite choisie par ses auteurs, pas une valeur prise au hasard. Avec un modèle ordinaire, couper le vecteur ferait perdre de l'information sans contrôle.
 2. **On perd peu.** Dans les [tests de ses auteurs](https://huggingface.co/nomic-ai/modernbert-embed-base), le score moyen passe de 62,6 avec 768 dimensions à 61,2 avec 256.
 3. **Moins de colonnes, moins de surapprentissage.** Le train compte 18 952 morceaux. Avec 768 colonnes, cela fait 25 morceaux par colonne, contre 74 avec 256. Le modèle a donc moins d'occasions de retenir des détails propres au train, et il s'entraîne plus vite.
-4. **C'est cohérent avec Doc2Vec.** Dans nos expériences (partie 8), Doc2Vec fait mieux que le TF-IDF avec 50 nombres au lieu de 1 000 colonnes : un vecteur court peut suffire. Avec 256 dimensions, BERT est aussi plus proche de la taille de Doc2Vec, ce qui rend leur comparaison plus juste.
-5. **Aucune fuite possible.** On garde simplement les premiers nombres : rien n'est appris sur nos données. Une PCA réduit aussi la taille, mais elle apprend sur les chansons : il faut la refaire dans chaque pli. C'est ce que fait l'expérience `baseline_vs_lyrics_pca` de la [partie 8](../../8_experiments/README.md), pour voir si réduire encore ces 256 nombres aide.
+4. **C'est cohérent avec Doc2Vec.** Dans nos expériences (partie 8), Doc2Vec fait mieux avec 12 nombres que le TF-IDF avec 1 000 colonnes : un vecteur court peut suffire. Avec 256 dimensions, BERT est aussi plus proche de la taille de Doc2Vec, ce qui rend leur comparaison plus juste.
+5. **Aucune fuite possible.** On garde simplement les premiers nombres : rien n'est appris sur nos données. Une PCA réduit aussi la taille, mais elle apprend sur les chansons : il faut la refaire dans chaque pli. C'est ce que fait l'expérience `baseline_vs_texts.py` de la [partie 8](../../8_experiments/README.md), pour voir si réduire encore ces 256 nombres aide.
 6. **Un fichier trois fois plus petit**, donc plus facile à partager sur GitHub.
 
 **Ce que dit la littérature** sur la taille des vecteurs :
@@ -392,6 +394,7 @@ Chaque tableau existe en CSV et en image. Le script 3 n'écrit rien ici, seuleme
 | `document_frequency.png` | Dans combien de morceaux apparaît chaque mot, avec les deux seuils |
 | `vocabulary_reduction` | Nombre de mots différents après chaque étape |
 | `max_features_choice` | Justification des 1 000 mots du TF-IDF |
+| `tfidf_coverage.png` | La même chose en image : part du texte couverte selon le nombre de mots gardés |
 | `bert_model_choice` | Justification du modèle BERT : texte ignoré selon la limite de tokens |
 | `bert_finetuned_scores` | Erreur de chacun des 6 BERT fine-tunés sur les chansons qu'il n'a jamais vues |
 | `bert_finetuned_curves` | Erreur de chaque BERT à chaque passage, et passage gardé (tableau et figure) |

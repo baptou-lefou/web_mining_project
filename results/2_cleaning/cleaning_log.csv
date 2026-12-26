@@ -1,11 +1,11 @@
-étape,lignes retirées,lignes restantes,motif
-0. Fichier brut,0,114000,Point de départ
-1. Valeurs manquantes,1,113999,"Titre, artiste et album absent"
-"2. Danceability hors [0, 1]",0,113999,"Rien effectué, test validé"
-3. Durée < 20 s,6,113993,"Jingles et extraits, pas des morceaux conventionnels"
-4. Durée > 1 h,16,113977,"Podcasts, bruit blanc, mix, pas des morceaux conventionnels"
-5. track_id en double,24257,89720,Même morceau dans plusieurs genres (Suppression aléatoire)
-6. Même titre + artiste,8534,81186,Même morceau sous d'autres track_id (Conservation du 1er)
-7. Artiste principal,0,81186,Conserver le 1er artiste de A;B;C
-8. explicit en 1 / 0,0,81186,"True / False -> 1 / 0, lisible par les modèles"
+étape,lignes retirées,lignes restantes,traitement ou motif
+Fichier brut,–,114000,Point de départ
+Valeurs manquantes,1,113999,"Titre, artiste et album absents"
+"Danceability hors de [0, 1]",0,113999,"Aucun problème, contrôle validé"
+Durée inférieure à 20 s,6,113993,Jingles et extraits
+Durée supérieure à 1 h,16,113977,"Podcasts, bruit blanc et mix"
+Même morceau (même track_id) présent dans plusieurs genres,24257,89720,"Un seul genre gardé, au hasard"
+"Même titre et mêmes artistes, mais plusieurs track_id différents",8534,81186,Première occurrence gardée
+Artiste principal isolé,0,81186,Premier artiste crédité gardé
+Explicit converti en 1 ou 0,0,81186,True / False non exploitable tel quel
 Total,32814,81186,Total retiré / table livrée

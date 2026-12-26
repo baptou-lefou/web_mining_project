@@ -1,6 +1,6 @@
 """Modèles comparés, chacun avec ses plages d'hyperparamètres.
 
-Utilisé par p8_experiments/baseline.py.
+Utilisé par p8_experiments/baseline.py et par outils/evaluation.py.
 
 Modèles : Dummy (moyenne), Random Forest, XGBoost.
 

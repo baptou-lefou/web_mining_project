@@ -1,6 +1,6 @@
 """Partie 6, script 5 sur 5 : BERT fine-tuné pour prédire la danceability (texte brut -> un score).
 
-Rôle : lyrics_bert.py utilise BERT tel quel. Ici, on continue son entraînement sur nos chansons
+Rôle : bert_vectors.py utilise BERT tel quel. Ici, on continue son entraînement sur nos chansons
 (fine-tuning) : BERT lit des paroles, devine la danceability, on mesure son erreur et on le corrige.
 Chaque chanson est ensuite résumée par un seul nombre, son score : la danceability que BERT devine en
 lisant ses paroles.
@@ -26,7 +26,7 @@ serait faussée. Il faut que chaque chanson soit prédite par un BERT qui ne l'a
 Chaque chanson est prédite une seule fois : on met les prédictions bout à bout dans une colonne.
 Cette méthode s'appelle le cross-fitting. Le schéma est dans results/6_text_mining/lyrics/cross_fitting.png.
 
-Pourquoi un seul nombre, et pas un vecteur comme dans lyrics_bert.py ? Chaque BERT remplirait son
+Pourquoi un seul nombre, et pas un vecteur comme dans bert_vectors.py ? Chaque BERT remplirait son
 vecteur à sa façon : la 12e case n'aurait pas le même sens d'un BERT à l'autre. La danceability
 prédite, elle, a le même sens pour les six.
 
@@ -54,8 +54,8 @@ from transformers import AutoModelForSequenceClassification, AutoTokenizer, get_
 sys.path.append(str(Path(__file__).resolve().parents[1]))  # dossier src/, pour importer outils et les autres parties
 from outils import config, viz  # noqa: E402
 from outils.display import print_part, print_section, print_table  # noqa: E402
-from p6_text_mining.lyrics_bert import PREFIX, load_lyrics  # noqa: E402
-from p8_experiments.comparison import make_pairs  # noqa: E402  (les mêmes plis que les expériences)
+from outils.evaluation import make_pairs  # noqa: E402  (les mêmes plis que les expériences)
+from p6_text_mining.bert_vectors import PREFIX, load_lyrics  # noqa: E402
 
 PART_TITLE = "PARTIE 6 : FINE-TUNING DE BERT"
 SCORES_PATH = config.TEXT_MINING_DIR / "bert_finetuned_scores.csv"
@@ -82,7 +82,7 @@ def load_songs(tokenizer):
     """Tous les morceaux de la table commune, avec leurs paroles coupées en tokens."""
     songs = pd.read_csv(config.COMMON_PATH, usecols=["track_id", "split", config.GROUP_COLUMN, config.TARGET])
     songs = songs.merge(load_lyrics(), on="track_id", how="left", validate="one_to_one")
-    texts = (PREFIX + songs["lyrics_clean"]).tolist()   # le même texte que dans lyrics_bert.py
+    texts = (PREFIX + songs["lyrics_clean"]).tolist()   # le même texte que dans bert_vectors.py
     songs["tokens"] = tokenizer(texts, truncation=True, max_length=MAX_TOKENS)["input_ids"]
     return songs
 

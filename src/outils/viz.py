@@ -7,8 +7,9 @@ import matplotlib
 matplotlib.use("Agg")  # pas d'interface graphique requise
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 from matplotlib.colors import to_rgba
-from matplotlib.ticker import PercentFormatter
+from matplotlib.ticker import MultipleLocator, PercentFormatter
 
 from outils import config
 from outils.display import DEFAULT_DECIMALS, format_value
@@ -195,44 +196,31 @@ def plot_feature_gains(ranking, fold_scores, out_dir):
     _save(fig, out_dir, "feature_gains.png")
 
 
-# Axe des figures qui comparent les modèles : le même partout, pour passer facilement d'une figure à l'autre.
-# Il ne part pas de 0 : les RMSE vont de 0,122 à 0,136, et leurs barres auraient presque la même longueur.
-# À baisser si un modèle descend sous 0,115.
+# Axe de la figure des textes. Il ne part pas de 0 : les RMSE vont de 0,123 à 0,136, et leurs barres auraient
+# presque la même longueur. À baisser si un modèle descend sous 0,115.
 RMSE_AXIS = (0.115, 0.139)
+# Axe des figures qui comparent les versions d'un texte : le même partout, pour pouvoir les comparer entre elles
 
 
-def plot_models_rmse(performances, out_dir, filename="models_rmse.png", side_by_side=False):
-    """RMSE de chaque modèle, en validation croisée et sur le test. Les modèles sont en deux groupes :
-    la baseline (sans texte, puis avec chaque texte), et la même chose avec les 12 variables des paroles.
+def plot_texts_rmse(summary, out_dir):
+    """RMSE de chaque texte, en validation croisée et sur le test. À gauche : la baseline, sans texte puis
+    avec chaque texte. À droite : la même chose avec les 12 variables des paroles.
+    summary : le grand tableau de p8_experiments/baseline_vs_texts.py."""
+    rows = np.arange(len(summary))
+    names = ["sans texte"] + [f"+ {text}" for text in summary["texte ajouté"][1:]]
 
-    side_by_side : les deux groupes côte à côte, et non l'un au-dessus de l'autre (utile s'il y a
-    beaucoup de modèles)."""
-    baseline = performances.iloc[0]   # première ligne : le modèle A
-    # La lettre au début du nom dit dans quel groupe est le modèle (voir p8_experiments/comparison.py)
-    letters = performances["model"].str[0]
-    groups = {"Baseline": performances[letters.isin(["A", "C"])],
-              "Baseline + 12 variables": performances[letters.isin(["B", "D"])]}
-
-    if side_by_side:
-        fig, axes = plt.subplots(1, 2, sharex=True, sharey=True, figsize=(14, 1 + 0.3 * len(performances)))
-    else:
-        fig, axes = plt.subplots(2, 1, sharex=True, figsize=(11, 1.5 + 0.5 * len(performances)))
-
-    for ax, (group, models) in zip(axes, groups.items()):
-        rows = np.arange(len(models))
-        for column, label, color, shift in [("cv_rmse_mean", "en CV", BLUE, -0.2),
-                                            ("test_rmse", "sur le test", GREY, 0.2)]:
-            bars = ax.barh(rows + shift, models[column], height=0.38, color=color, label=f"RMSE {label}")
+    fig, axes = plt.subplots(1, 2, sharex=True, sharey=True, figsize=(14, 1 + 0.6 * len(summary)))
+    for ax, model, title in [(axes[0], "baseline", "Baseline"), (axes[1], "+ 12 var.", "Baseline + 12 variables")]:
+        for score, label, color, shift in [("RMSE CV", "en CV", BLUE, -0.2), ("RMSE test", "sur le test", GREY, 0.2)]:
+            bars = ax.barh(rows + shift, summary[f"{model} : {score}"], height=0.38, color=color, label=f"RMSE {label}")
             ax.bar_label(bars, fmt="%.4f", padding=3, fontsize=9,
                          bbox={"facecolor": "white", "edgecolor": "none", "pad": 1})   # le trait ne passe pas sur le chiffre
             # Le niveau de la baseline : une barre qui s'arrête avant le trait de sa couleur fait mieux qu'elle
-            ax.axvline(baseline[column], color=color, ls="--", lw=1.3, zorder=0, label=f"baseline {label}")
+            ax.axvline(summary[f"baseline : {score}"][0], color=color, ls="--", lw=1.3, zorder=0, label=f"baseline {label}")
 
-        # Nom court : « C. Baseline + BERT paroles » devient « + BERT paroles » dans le groupe « Baseline »
-        names = models["model"].str[3:].str.replace(group, "").str.strip()
-        ax.set_yticks(rows, names.replace("", "sans texte"))
-        ax.set_ylim(len(models) - 0.4, -0.6)   # le modèle sans texte en haut
-        ax.set_title(group, loc="left", fontsize=11, fontweight="bold")
+        ax.set_yticks(rows, names)
+        ax.set_ylim(len(summary) - 0.4, -0.6)   # la première ligne du tableau en haut
+        ax.set_title(title, loc="left", fontsize=11, fontweight="bold")
         ax.spines[["top", "right"]].set_visible(False)
 
     axes[0].set_xlim(RMSE_AXIS)
@@ -240,6 +228,53 @@ def plot_models_rmse(performances, out_dir, filename="models_rmse.png", side_by_
     # Titre et légende au-dessus du graphique : ils ne cachent aucune barre
     fig.legend(handles=[*axes[0].containers, *axes[0].lines], loc="lower center", bbox_to_anchor=(0.5, 1), ncols=4,
                frameon=False, title="RMSE de chaque modèle (plus la barre est courte, mieux c'est)", title_fontsize=13)
+    _save(fig, out_dir, "texts_rmse.png")
+
+
+def plot_versions(rmse, reference, best, title, filename, out_dir, apart=None):
+    """La RMSE de chaque version d'un même texte, de la plus grande à la plus petite. À gauche : ajoutée à la
+    baseline. À droite : ajoutée à la baseline + les 12 variables.
+    rmse : une ligne par version, une colonne par modèle. reference : la même chose, sans texte.
+    best : la version gardée, marquée par un gros point.
+    apart : un autre modèle (le BERT fine-tuné), en rouge et sans ligne : ce n'est pas une version réduite."""
+    points = rmse if apart is None else pd.concat([rmse, apart])
+    kept = list(points.index).index(best)
+    # Le nom court de chaque version : ce qui est entre parenthèses, « Doc2Vec (12 colonnes) » -> « 12 colonnes »
+    names = [name.split("(")[-1].rstrip(")") for name in points.index]
+
+    # Le trait « sans texte » est à la même hauteur dans les deux dessins, avec la même échelle : les distances
+    # à ce trait se comparent donc d'un dessin à l'autre
+    gaps = points - reference.iloc[0]
+    low, high = min(gaps.min().min(), 0) - 0.0012, max(gaps.max().max(), 0) + 0.0012
+
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5.5))
+    for ax, model, name in [(axes[0], "baseline", "Baseline"), (axes[1], "+ 12 var.", "Baseline + 12 variables")]:
+        without_text = reference[model].iloc[0]
+        ax.axhline(without_text, color="black", ls="--", lw=1.3, label="sans texte")
+        ax.text(1.01, without_text, f"{without_text:.4f}", transform=ax.get_yaxis_transform(), va="center")   # au bout du trait
+        ax.plot(range(len(rmse)), rmse[model], "o-", color=BLUE, lw=2, ms=6, label="avec le texte")
+        ax.plot(kept, rmse.loc[best, model], "o", color=BLUE, ms=12, label="version gardée")
+        if apart is not None:
+            ax.plot(len(rmse), apart[model].iloc[0], "D", color=RED, ms=9, label=apart.index[0])
+        for i, value in enumerate(points[model]):   # le chiffre est du côté opposé au trait, pour ne pas le toucher
+            ax.annotate(f"{value:.4f}", (i, value), xytext=(0, 11 if value > without_text else -20), ha="center",
+                        textcoords="offset points", fontsize=10,
+                        bbox={"facecolor": "white", "edgecolor": "none", "pad": 1})
+
+        ax.set_title(name, fontsize=12)
+        ax.set_xticks(range(len(names)), ["\n".join(text.replace(", ", "\n").rsplit(" ", 1)) for text in names])
+        ax.set_xlim(-0.5, len(names) - 0.5)
+        ax.set_ylim(without_text + low, without_text + high)
+        ax.yaxis.set_major_locator(MultipleLocator(0.001))   # une graduation tous les 0,001
+        ax.yaxis.set_major_formatter("{x:.3f}")
+        ax.set_xlabel("Version du texte")
+        ax.set_ylabel("RMSE en validation croisée")
+        ax.grid(axis="y", color="#e2e8f0", lw=0.8)
+        ax.set_axisbelow(True)   # le quadrillage passe derrière la courbe
+
+    # Titre et légende au-dessus des graphiques : ils ne cachent aucun point
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", bbox_to_anchor=(0.5, 1), ncols=4, frameon=False,
+               title=f"{title} : RMSE selon la version du texte", title_fontsize=14)
     _save(fig, out_dir, filename)
 
 
@@ -270,6 +305,30 @@ def plot_pca_components(variances, shares, out_dir):
 
 
 # --- Figures des paroles (parties 5 et 6) ---------------------------------------
+def plot_tfidf_coverage(coverage, sizes, chosen, out_dir):
+    """Pourquoi garder `chosen` mots dans le TF-IDF ? La part du texte couverte par les 1, 2, 3… mots les
+    plus fréquents du train. Les points sont les tailles du tableau max_features_choice."""
+    fig, ax = plt.subplots(figsize=(9, 5))
+    ax.plot(range(1, len(coverage) + 1), coverage, color=BLUE, lw=2)
+    for size in sizes:
+        color, weight = (RED, "bold") if size == chosen else (BLUE, "normal")
+        ax.plot(size, coverage[size - 1], "o", color=color, ms=9 if size == chosen else 5)
+        ax.annotate(f"{format_value(size)} mots : {coverage[size - 1]:.0%}", (size, coverage[size - 1]), xytext=(8, -14),
+                    textcoords="offset points", fontsize=9, color=color, fontweight=weight,
+                    ha="right" if size == len(coverage) else "left",
+                    bbox=dict(facecolor="white", edgecolor="none", pad=1))   # fond blanc : le trait rouge passe derrière
+    ax.plot([0, chosen, chosen], [coverage[chosen - 1]] * 2 + [0], color=RED, ls="--", lw=1.3)   # du seuil à la courbe
+
+    ax.yaxis.set_major_formatter(PercentFormatter(1))
+    ax.set_xlim(0, len(coverage) * 1.02)
+    ax.set_ylim(0, 1.05)
+    ax.set_xlabel("Nombre de mots gardés, du plus fréquent au plus rare")
+    ax.set_ylabel("Part du texte couverte")
+    ax.set_title(f"TF-IDF : {format_value(chosen)} mots couvrent {coverage[chosen - 1]:.0%} du texte", loc="left")
+    ax.spines[["top", "right"]].set_visible(False)
+    _save(fig, out_dir, "tfidf_coverage.png")
+
+
 def plot_finetuning(curves, out_dir):
     """Erreur de chaque BERT à chaque passage sur les chansons : entraînement en gris, validation
     en bleu. Le rond rouge montre le passage gardé, celui qui a la plus petite erreur de validation."""

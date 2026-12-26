@@ -1,10 +1,9 @@
 problème détecté,lignes concernées,% du brut,piste de nettoyage
-Valeurs manquantes,1,0.0,"Supprimer la ligne (titre, artiste, album absent)"
-"Variables [0, 1] hors bornes",0,0.0,Pas concerné
-Durée < 20 s,7,0.01,"Supprimer (jingles, extraits)"
-Durée > 1 h,16,0.01,"Supprimer (podcasts, mix)"
+Valeurs manquantes,1,0.0,"Supprimer la ligne (titre, artiste et album absents)"
+"Variables hors de [0, 1], dont la danceability",0,0.0,Aucun problème
+Durée inférieure à 20 s,7,0.01,Supprimer (jingles et extraits)
+Durée supérieure à 1 h,16,0.01,"Supprimer (podcasts, bruit blanc et mix)"
 Lignes entièrement identiques,450,0.39,Garder une seule ligne
-track_id en double,24259,21.28,Garder le premier track id
-track_id présents dans plusieurs genres,40210,35.27,Genre tiré au hasard (pas le 1er par ordre alphabétique)
-"Même titre + artiste, track_id différents",8534,7.49,Enlever les doublons
-Artistes multiples (A;B;C),30075,26.38,Isoler l'artiste principal
+Même morceau (même track_id) présent dans plusieurs genres,24259,21.28,"Garder un seul genre, au hasard"
+"Même titre et mêmes artistes, mais plusieurs track_id différents",8534,7.49,Garder la première occurrence
+Plusieurs artistes (A;B;C),30075,26.38,Isoler l'artiste principal

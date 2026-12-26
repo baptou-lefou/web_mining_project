@@ -19,7 +19,6 @@ Le tri des paroles (langue, balises, instrumentaux) est décrit dans le [README 
 ```
 __main__
  ├─ extract_features()      les 12 métriques -> lyrics_features.csv
- ├─ check_feature(...)      pour chaque métrique : describe, NaN, Spearman, 3 exemples
  └─ summarize_features()    tableau récapitulatif + graphique
 ```
 
@@ -149,24 +148,17 @@ La corrélation est calculée sur les morceaux qui ont une valeur. Le même tabl
 - Elle découpe une seule fois les mots (`words`), les lignes (`lines`) et les horodatages (`sung_times`) de chaque morceau, puis toutes les métriques réutilisent ces découpages.
 - Elle prend environ 1 min, surtout pour VADER.
 
-### `check_feature(features, name)`
-
-**Rôle** : la vérification de chaque métrique, affichée dans le terminal.
-
-**Comment** :
-- Elle fait la jointure avec le jeu commun sur `track_id`, pour lire la danceability.
-- Elle affiche `describe()`, le nombre de NaN, la corrélation de Spearman avec la danceability (tous les morceaux, puis les morceaux chantés seulement) et 3 exemples parmi les morceaux chantés. Les exemples sont pris à 10 %, 50 % et 90 % des valeurs triées.
-
-**Pourquoi Spearman ?** Il compare les **rangs** des valeurs. Il mesure donc une relation qui monte ou qui descend, même si elle n'est pas en ligne droite, et il est peu sensible aux valeurs extrêmes.
-
 ### `summarize_features(features)`
 
 **Rôle** : le récapitulatif final.
 
 **Comment** :
+- Elle fait la jointure avec le jeu commun sur `track_id`, pour lire la danceability.
 - Pour chaque métrique, elle calcule le nombre de valeurs, le nombre de NaN et la corrélation de Spearman avec la danceability.
 - Elle trie les métriques par force de la relation, en valeur absolue.
 - Elle affiche le tableau, puis l'enregistre en CSV et en graphique : les barres bleues sont les corrélations positives, les rouges les négatives.
+
+**Pourquoi Spearman ?** Il compare les **rangs** des valeurs. Il mesure donc une relation qui monte ou qui descend, même si elle n'est pas en ligne droite, et il est peu sensible aux valeurs extrêmes.
 
 ---
 
@@ -197,5 +189,6 @@ Décrits en détail dans le README de la partie 1.
 |---|---|
 | `config.py` | `COMMON_PATH`, `LYRICS_CLEAN_PATH`, `LYRICS_FEATURES_PATH`, `LYRICS_DIR`, `TARGET`, `ROOT` |
 | `display.py` | `print_part`, `print_section`, `print_table` |
+| `files.py` | `check_file` (le jeu commun et les paroles existent-ils ?) |
 | `viz.py` | `plot_lyrics_correlations` (graphique du récapitulatif) |
 | `p4_common_dataset/lyrics_clean.py` | `clean_text` (nettoyage du texte des lignes synchronisées) |

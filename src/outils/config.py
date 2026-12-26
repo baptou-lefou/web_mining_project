@@ -83,10 +83,7 @@ LINK_ANALYSIS_DIR = RESULTS_DIR / "7_link_analysis"
 LINK_ANALYSIS_DATA_DIR = DATA_DIR / "7_link_analysis"
 
 EXPERIMENTS_DIR = RESULTS_DIR / "8_experiments"   # sorties de src/p8_experiments/ (un sous-dossier par expérience)
-EXPERIMENTS_TABLE_PATH = EXPERIMENTS_DIR / "experiments_table.csv"  # Toutes les expériences et une ligne par expérience
-
-AUDIT_PATH = EXPLORATION_DIR / "explore_audit.csv"
-CLEANING_LOG_PATH = CLEANING_DIR / "cleaning_log.csv"
+BASELINE_DIR = EXPERIMENTS_DIR / "baseline"       # ses hyperparamètres sont relus par les autres expériences
 
 
 # --- Variables ------------------------------------------------------------------
@@ -143,18 +140,14 @@ LYRICS_FEATURES = [
 # (choix expliqué dans p6_text_mining/lyrics_tfidf.py)
 TFIDF_MAX_FEATURES = 1000
 
-# Doc2Vec des paroles : nombre de dimensions de chaque vecteur
-# (choix expliqué dans p6_text_mining/lyrics_doc2vec.py)
-DOC2VEC_SIZE = 50
+# Doc2Vec des paroles : nombre de colonnes de chaque vecteur. C'est la valeur par défaut de gensim, et le
+# point de départ : p8_experiments/baseline_vs_texts.py essaie aussi des vecteurs plus courts
+DOC2VEC_SIZE = 100
 
 # BERT des paroles et des biographies : modèle déjà entraîné, et nombre de dimensions gardées dans chaque vecteur
-# (choix expliqués dans p6_text_mining/lyrics_bert.py)
+# (choix expliqués dans p6_text_mining/bert_vectors.py)
 BERT_MODEL = "nomic-ai/modernbert-embed-base"
 BERT_SIZE = 256
-
-# PCA des vecteurs Doc2Vec et BERT : part de la variance gardée
-# (choix expliqué dans p8_experiments/baseline_vs_lyrics_pca.py)
-PCA_SHARES = [0.90, 0.80]
 
 # Règles pour repérer les durées anormales
 MIN_DURATION_MS = 20_000          # en dessous : jingle / extrait
@@ -173,14 +166,6 @@ GROUP_COLUMN = "main_artist"  # split groupé : tous les morceaux d'un artiste v
 N_ITER = 15       # combinaisons d'hyperparamètres tirées au hasard par modèle (RandomizedSearchCV)
 
 
-# --- Jeux de variables donnés aux modèles (une entrée = une expérience) ----------
-#   - numeric : colonnes numériques, données telles quelles
-#   - categorical : colonnes catégorielles, encodées en one-hot
-
-FEATURE_SETS = {
-    # Baseline : seulement les métadonnées du morceau
-    "baseline": {
-        "numeric": ["duration_ms", "explicit"],
-        "categorical": ["track_genre"],
-    },
-}
+# --- Variables de la baseline : seulement les métadonnées du morceau --------------
+BASELINE_NUMERIC = ["duration_ms", "explicit"]   # colonnes numériques, données telles quelles
+BASELINE_CATEGORICAL = ["track_genre"]           # colonnes catégorielles, encodées en one-hot

@@ -20,14 +20,14 @@ import pandas as pd
 from lingua import Language, LanguageDetectorBuilder
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))  # dossier src/, pour importer outils et les autres parties
-from outils import config, viz  # noqa: E402
+from outils import config  # noqa: E402
 from outils.display import print_part, print_table  # noqa: E402
+from outils.files import check_file, save_table  # noqa: E402
 from p2_clean.clean import log_step  # noqa: E402  même journal que le nettoyage de la partie 2
 
 PART_TITLE = "PARTIE 4 : NETTOYAGE DES PAROLES"
 
 MIN_ENGLISH_CONFIDENCE = 0.5   # confiance minimum (entre 0 et 1) que les paroles sont en anglais
-LOG_PATH = config.COMMON_DIR / "lyrics_cleaning_log.csv"
 
 
 # --- Nettoyage du texte ------------------------------------------------------------
@@ -55,11 +55,7 @@ def clean_lyrics():
     lyrics_clean.parquet et le journal de nettoyage."""
 
     # Vérifie que les paroles ont été collectées
-    if not config.LRCLIB_LYRICS_PATH.exists():
-        raise FileNotFoundError(
-            f"Paroles introuvables : {config.LRCLIB_LYRICS_PATH.relative_to(config.ROOT)}. "
-            "Lance d'abord la collecte : uv run python src/p3_scraping/lrclib.py"
-        )
+    check_file(config.LRCLIB_LYRICS_PATH, "p3_scraping/lrclib.py")
 
     columns = ["track_id", "duration_s", "match_method", "lyrics_found", "instrumental",
                "has_synced", "plainLyrics", "syncedLyrics"]
@@ -122,11 +118,7 @@ def clean_lyrics():
     # Journal de nettoyage : une ligne par étape, puis le total
     log.append(["Total", n_raw - len(df), len(df), "Total retiré / table livrée"])
     report = pd.DataFrame(log, columns=["étape", "lignes retirées", "lignes restantes", "motif"])
-
-    config.COMMON_DIR.mkdir(parents=True, exist_ok=True)
-    report.to_csv(LOG_PATH, index=False)
-    print_table(report, "Journal de nettoyage des paroles")
-    viz.render_table(report, config.COMMON_DIR, "lyrics_cleaning_log.png")
+    save_table(report, "Journal de nettoyage des paroles", config.COMMON_DIR, "lyrics_cleaning_log")
 
     # Table livrée : les paroles restent dans data/
     keep = ["track_id", "duration_s", "is_instrumental", "has_synced", "lyrics_clean",
