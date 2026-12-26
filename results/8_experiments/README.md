@@ -32,11 +32,11 @@ Une ligne = un texte ajouté au modèle. Chaque texte est testé deux fois : ave
 | sans texte | – | 0,1326 | – | 0,1359 | 0,377 | 0,1248 | – | 0,1274 | 0,453 |
 | TF-IDF (SVD, 6 colonnes) | 6 | 0,1284 | 5 sur 5 | 0,1312 | 0,419 | 0,1244 | 4 sur 5 | 0,1270 | 0,456 |
 | Doc2Vec (12 colonnes) | 12 | 0,1264 | 5 sur 5 | 0,1288 | 0,440 | 0,1233 | 5 sur 5 | 0,1260 | 0,464 |
-| BERT paroles (PCA 90%) | 149 | 0,1260 | 5 sur 5 | 0,1295 | 0,435 | 0,1244 | 3 sur 5 | 0,1270 | 0,456 |
+| BERT paroles (PCA 80%) | 106 | 0,1260 | 5 sur 5 | 0,1294 | 0,435 | 0,1244 | 3 sur 5 | 0,1269 | 0,457 |
 | BERT paroles fine-tuné | 1 | **0,1245** | 5 sur 5 | **0,1264** | **0,461** | **0,1232** | 5 sur 5 | **0,1249** | **0,474** |
-| BERT biographie (PCA 90%) | 150 | 0,1328 | 3 sur 5 | 0,1331 | 0,402 | 0,1273 | 1 sur 5 | 0,1278 | 0,449 |
-| Doc2Vec (12 colonnes) + BERT biographie (PCA 90%) | 162 | 0,1290 | 4 sur 5 | 0,1292 | 0,437 | 0,1264 | 1 sur 5 | 0,1262 | 0,463 |
-| BERT paroles fine-tuné + BERT biographie (PCA 90%) | 151 | 0,1275 | 5 sur 5 | 0,1277 | 0,450 | 0,1265 | 2 sur 5 | 0,1266 | 0,459 |
+| BERT biographie (PCA 90%) | 150 | 0,1329 | 2 sur 5 | 0,1324 | 0,409 | 0,1277 | 0 sur 5 | 0,1284 | 0,444 |
+| Doc2Vec (12 colonnes) + BERT biographie (PCA 90%) | 162 | 0,1288 | 4 sur 5 | 0,1287 | 0,442 | 0,1264 | 1 sur 5 | 0,1267 | 0,459 |
+| BERT paroles fine-tuné + BERT biographie (PCA 90%) | 151 | 0,1278 | 5 sur 5 | 0,1275 | 0,452 | 0,1265 | 2 sur 5 | 0,1265 | 0,460 |
 
 **Comment le lire** :
 - **RMSE** : l'erreur typique du modèle, donc plus bas = mieux. Les modèles se comparent sur la **RMSE CV** (validation croisée). Le test sert seulement à confirmer. En gras : le meilleur de chaque colonne.
@@ -317,12 +317,12 @@ En gras, la version gardée :
 | Doc2Vec (6 colonnes) | 0,1267 | 5 sur 5 | 0,1236 | 5 sur 5 |
 | Doc2Vec (3 colonnes) | 0,1271 | 5 sur 5 | 0,1237 | 5 sur 5 |
 | BERT paroles (256 nombres) | 0,1263 | 5 sur 5 | 0,1247 | 3 sur 5 |
-| **BERT paroles (PCA 90%)** | **0,1260** | **5 sur 5** | **0,1244** | **3 sur 5** |
-| BERT paroles (PCA 80%) | 0,1260 | 5 sur 5 | 0,1245 | 3 sur 5 |
+| BERT paroles (PCA 90%) | 0,1260 | 5 sur 5 | 0,1245 | 3 sur 5 |
+| **BERT paroles (PCA 80%)** | **0,1260** | **5 sur 5** | **0,1244** | **3 sur 5** |
 | **BERT paroles fine-tuné** | **0,1245** | **5 sur 5** | **0,1232** | **5 sur 5** |
 | BERT biographie (256 nombres) | 0,1345 | 1 sur 5 | 0,1284 | 0 sur 5 |
-| **BERT biographie (PCA 90%)** | **0,1328** | **3 sur 5** | **0,1273** | **1 sur 5** |
-| BERT biographie (PCA 80%) | 0,1329 | 3 sur 5 | 0,1276 | 1 sur 5 |
+| **BERT biographie (PCA 90%)** | **0,1329** | **2 sur 5** | **0,1277** | **0 sur 5** |
+| BERT biographie (PCA 80%) | 0,1330 | 2 sur 5 | 0,1279 | 1 sur 5 |
 
 Dans les quatre figures, le dessin de gauche ajoute le texte à la baseline, celui de droite à la baseline et aux 12 variables. Le trait en pointillés est le modèle sans texte : sous ce trait, le texte aide. Le gros point est la version gardée. **Attention aux axes** : ils ne partent pas de 0. Ils ont la même échelle à gauche et à droite, donc les distances au trait se comparent : les textes apportent beaucoup moins une fois les 12 variables présentes.
 
@@ -354,7 +354,7 @@ La courbe montre la part de la variance gardée avec 1, 2, 3… composantes. On 
 | BERT paroles | 256 | 149 | 106 |
 | BERT biographie | 256 | 150 | 108 |
 
-C'est la PCA du modèle final, apprise sur tout le train. D'un pli à l'autre, le nombre peut changer un peu.
+C'est la PCA du modèle final, apprise sur tout le train. D'un pli à l'autre, le nombre peut changer un peu. Elle est calculée avec des nombres plus précis (64 bits au lieu de 32), pour donner le même résultat quel que soit le nombre de cœurs de l'ordinateur.
 
 **Pourquoi 90 % et 80 % ?** Garder une part de variance fixée à l'avance est une pratique courante, mais le seuil reste un choix subjectif ([Jolliffe et Cadima, 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC4792409/)). On en essaie donc deux, et c'est la validation croisée qui choisit.
 
@@ -364,11 +364,11 @@ C'est la PCA du modèle final, apprise sur tout le train. D'un pli à l'autre, l
 
 L'analyse complète, avec les hypothèses, les limites et la conclusion, est dans [interpretation.md](baseline_vs_texts/interpretation.md), écrite à la main : à relire si on relance le script.
 
-**1. Quelle version garder ?** 6 colonnes pour le TF-IDF, 12 pour Doc2Vec, et la PCA à 90 % pour BERT.
+**1. Quelle version garder ?** 6 colonnes pour le TF-IDF, 12 pour Doc2Vec, et une PCA pour BERT : à 80 % pour les paroles, à 90 % pour les biographies. Entre ces deux seuils, l'écart est minuscule.
 
 **2. Quelle méthode résume le mieux les paroles ?** Le BERT fine-tuné, sans comme avec les 12 variables. En plus d'elles, il fait baisser l'erreur de 1,3 %, Doc2Vec de 1,2 %, et le TF-IDF comme BERT de 0,3 % seulement.
 
-**3. La biographie aide-t-elle ?** Non. Même réduite par une PCA, elle augmente l'erreur de 2,0 % en plus des 12 variables. C'est pareil quand les paroles sont déjà représentées par Doc2Vec (+2,5 %) ou par le BERT fine-tuné (+2,7 %).
+**3. La biographie aide-t-elle ?** Non. Même réduite par une PCA, elle augmente l'erreur de 2,4 % en plus des 12 variables. C'est pareil quand les paroles sont déjà représentées par Doc2Vec (+2,5 %) ou par le BERT fine-tuné (+2,7 %).
 
 ---
 

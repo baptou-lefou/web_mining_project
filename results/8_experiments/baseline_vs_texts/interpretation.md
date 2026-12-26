@@ -4,7 +4,7 @@
 
 | La question | La réponse |
 |---|---|
-| 1. Quelle version de chaque texte garder ? | **Une version courte** : 6 colonnes pour le TF-IDF, 12 pour Doc2Vec, une PCA à 90 % pour BERT |
+| 1. Quelle version de chaque texte garder ? | **Une version courte** : 6 colonnes pour le TF-IDF, 12 pour Doc2Vec, une PCA pour BERT (à 80 % pour les paroles, à 90 % pour les biographies) |
 | 2. Quelle méthode résume le mieux les paroles ? | **Le BERT fine-tuné**, suivi de près par Doc2Vec. Mais nos 12 variables contiennent déjà l'essentiel : en plus d'elles, ils font baisser l'erreur de 1,3 % et de 1,2 % |
 | 3. La biographie de l'artiste aide-t-elle ? | **Non** : l'erreur augmente |
 | 4. Quel modèle garder ? | **La baseline + les 12 variables + le BERT fine-tuné** : RMSE de 0,1232 en validation croisée et de 0,1249 sur le test |
@@ -28,12 +28,12 @@ Un texte peut donner plus ou moins de colonnes. On garde la version qui a la plu
 |---|---|---|---:|---:|
 | TF-IDF | 1 000 mots | SVD, 6 colonnes | +0,3 % (1 sur 5) | −0,5 % (4 sur 5) |
 | Doc2Vec | 100 colonnes | 12 colonnes | −0,9 % (5 sur 5) | −0,5 % (5 sur 5) |
-| BERT paroles | 256 nombres | PCA 90 %, 149 colonnes | −0,2 % (5 sur 5) | −0,2 % (3 sur 5) |
-| BERT biographie | 256 nombres | PCA 90 %, 150 colonnes | −1,2 % (4 sur 5) | −0,8 % (5 sur 5) |
+| BERT paroles | 256 nombres | PCA 80 %, 106 colonnes | −0,2 % (3 sur 5) | −0,2 % (4 sur 5) |
+| BERT biographie | 256 nombres | PCA 90 %, 150 colonnes | −1,2 % (4 sur 5) | −0,5 % (4 sur 5) |
 
 - **Doc2Vec est celui pour qui c'est le plus clair** : 12 colonnes font mieux que 100, sur les 5 plis, sans comme avec les 12 variables.
 - **TF-IDF** : la réduction aide seulement quand les 12 variables sont là. Avec la baseline seule, les 1 000 mots restent un peu meilleurs (0,1281 contre 0,1284).
-- **BERT paroles** : presque rien ne change. L'intérêt est de passer de 256 à 149 colonnes sans rien perdre. Garder 90 % ou 80 % de la variance revient au même : leur RMSE ne s'écarte jamais de plus de 0,0002.
+- **BERT paroles** : presque rien ne change. L'intérêt est de passer de 256 à 106 colonnes sans rien perdre. Garder 90 % ou 80 % de la variance revient au même : en moyenne, leur RMSE ne s'écarte pas de plus de 0,0001.
 - **BERT biographie** : la réduction aide plus nettement, mais elle ne suffit pas à rendre la biographie utile (question 3).
 - **La taille exacte compte peu.** De 25 à 3 colonnes, Doc2Vec reste entre 0,1233 et 0,1237 avec les 12 variables. La conclusion est « peu de colonnes suffisent », et non « il en faut exactement 12 ».
 
@@ -55,7 +55,7 @@ Un texte peut donner plus ou moins de colonnes. On garde la version qui a la plu
 | sans texte | – | 0,1326 | – | – | 0,1359 | 0,1248 | – | – | 0,1274 |
 | TF-IDF (SVD, 6 colonnes) | 6 | 0,1284 | −3,1 % | 5 sur 5 | 0,1312 | 0,1244 | −0,3 % | 4 sur 5 | 0,1270 |
 | Doc2Vec (12 colonnes) | 12 | 0,1264 | −4,6 % | 5 sur 5 | 0,1288 | 0,1233 | −1,2 % | 5 sur 5 | 0,1260 |
-| BERT paroles (PCA 90%) | 149 | 0,1260 | −4,9 % | 5 sur 5 | 0,1295 | 0,1244 | −0,3 % | 3 sur 5 | 0,1270 |
+| BERT paroles (PCA 80%) | 106 | 0,1260 | −4,9 % | 5 sur 5 | 0,1294 | 0,1244 | −0,3 % | 3 sur 5 | 0,1269 |
 | **BERT paroles fine-tuné** | 1 | **0,1245** | **−6,1 %** | 5 sur 5 | **0,1264** | **0,1232** | **−1,3 %** | 5 sur 5 | **0,1249** |
 
 **Avec la baseline seule, les quatre méthodes aident**, sur les 5 plis, et le test le confirme. En validation croisée, l'erreur baisse de la méthode la plus simple à la plus élaborée. Doc2Vec et BERT sont toutefois presque à égalité, et Doc2Vec est devant sur le test.
@@ -76,7 +76,7 @@ Un morceau instrumental n'a pas de paroles : ses cases sont vides, ou à zéro p
 |---|---:|---:|
 | TF-IDF (SVD, 6 colonnes) | 0,1284 | 57 % |
 | Doc2Vec (12 colonnes) | 0,1264 | 38 % |
-| BERT paroles (PCA 90%) | 0,1260 | 36 % |
+| BERT paroles (PCA 80%) | 0,1260 | 36 % |
 | BERT paroles fine-tuné | 0,1245 | 29 % |
 
 **Le reste vient bien des paroles** : chaque texte fait mieux que `is_instrumental` seule, sur les 5 plis.
@@ -101,16 +101,16 @@ BERT transforme la biographie Wikipédia de chaque artiste en 256 nombres. On la
 
 | On ajoute la biographie à… | RMSE CV, avant | RMSE CV, après | Écart CV | Plis | Écart test |
 |---|---:|---:|---:|---:|---:|
-| la baseline | 0,1326 | 0,1328 | +0,2 % | 3 sur 5 | −2,0 % |
-| la baseline + Doc2Vec (12 colonnes) | 0,1264 | 0,1290 | +2,1 % | 1 sur 5 | +0,3 % |
-| la baseline + BERT paroles fine-tuné | 0,1245 | 0,1275 | +2,4 % | 0 sur 5 | +1,1 % |
-| la baseline + 12 variables | 0,1248 | 0,1273 | +2,0 % | 1 sur 5 | +0,3 % |
-| la baseline + 12 variables + Doc2Vec (12 colonnes) | 0,1233 | 0,1264 | +2,5 % | 1 sur 5 | +0,1 % |
-| la baseline + 12 variables + BERT paroles fine-tuné | 0,1232 | 0,1265 | +2,7 % | 0 sur 5 | +1,4 % |
+| la baseline | 0,1326 | 0,1329 | +0,2 % | 2 sur 5 | −2,6 % |
+| la baseline + Doc2Vec (12 colonnes) | 0,1264 | 0,1288 | +1,9 % | 1 sur 5 | −0,1 % |
+| la baseline + BERT paroles fine-tuné | 0,1245 | 0,1278 | +2,6 % | 0 sur 5 | +0,9 % |
+| la baseline + 12 variables | 0,1248 | 0,1277 | +2,4 % | 0 sur 5 | +0,8 % |
+| la baseline + 12 variables + Doc2Vec (12 colonnes) | 0,1233 | 0,1264 | +2,5 % | 1 sur 5 | +0,5 % |
+| la baseline + 12 variables + BERT paroles fine-tuné | 0,1232 | 0,1265 | +2,7 % | 0 sur 5 | +1,3 % |
 
 - **Non : en validation croisée, l'erreur augmente dans les six cas.** Avec les 256 nombres sans PCA, c'est encore pire : +2,9 % en plus des 12 variables, et aucun pli ne s'améliore.
-- **Le test est d'accord dans cinq cas sur six.** Il dit le contraire quand la biographie est ajoutée à la baseline seule (−2,0 %). On décide sur la moyenne des 5 plis, et pas sur une seule mesure, donc on ne retient pas la biographie.
-- **L'inverse n'est pas vrai : les paroles restent utiles à côté de la biographie.** Avec les 12 variables et la biographie, la RMSE en CV passe de 0,1273 à 0,1264 grâce à Doc2Vec, et à 0,1265 grâce au BERT fine-tuné.
+- **Le test est d'accord dans les trois cas avec les 12 variables**, ceux qui servent à choisir. Sans elles, il dit le contraire pour la baseline seule (−2,6 %) et ne montre presque rien avec Doc2Vec (−0,1 %). On décide sur la moyenne des 5 plis, et pas sur une seule mesure, donc on ne retient pas la biographie.
+- **L'inverse n'est pas vrai : les paroles restent utiles à côté de la biographie.** Avec les 12 variables et la biographie, la RMSE en CV passe de 0,1277 à 0,1264 grâce à Doc2Vec, et à 0,1265 grâce au BERT fine-tuné.
 
 **Comment l'expliquer ?** Ce sont des hypothèses, le script ne les teste pas :
 - **toutes les chansons d'un artiste ont la même biographie.** XGBoost peut s'en servir pour reconnaître les artistes du train et retenir leur danceability. Cela ne sert à rien pour un artiste nouveau, et tous ceux qu'on évalue le sont ;
@@ -155,10 +155,10 @@ BERT transforme la biographie Wikipédia de chaque artiste en 256 nombres. On la
 
 **Les paroles.** Nous avons représenté les paroles de quatre façons : un TF-IDF, Doc2Vec, BERT et un BERT fine-tuné, qui devine la danceability. Chacune est ajoutée à un modèle XGBoost dont les hyperparamètres et le découpage ne changent pas. Tout ce qui apprend sur les chansons est réappris dans chaque pli, sans jamais voir les morceaux évalués. Pour le BERT fine-tuné, nous avons utilisé le *cross-fitting* : chaque chanson est prédite par un BERT qui ne l'a jamais vue.
 
-**La taille des vecteurs.** Pour chaque texte, nous avons comparé plusieurs nombres de colonnes et gardé celui qui a la plus petite erreur en validation croisée. Peu de colonnes suffisent : 6 pour le TF-IDF (au lieu de 1 000 mots), 12 pour Doc2Vec (au lieu de 100) et 149 pour BERT (au lieu de 256).
+**La taille des vecteurs.** Pour chaque texte, nous avons comparé plusieurs nombres de colonnes et gardé celui qui a la plus petite erreur en validation croisée. Peu de colonnes suffisent : 6 pour le TF-IDF (au lieu de 1 000 mots), 12 pour Doc2Vec (au lieu de 100) et 106 pour BERT (au lieu de 256).
 
 **Les résultats.** Ajoutées à la baseline, les quatre représentations réduisent la RMSE en validation croisée sur les cinq plis : de 0,1326 à 0,1284 pour le TF-IDF, 0,1264 pour Doc2Vec, 0,1260 pour BERT et 0,1245 pour le BERT fine-tuné. Selon la méthode, 29 à 57 % de ce gain correspondent au repérage des morceaux instrumentaux. Une fois nos douze variables des paroles présentes (0,1248), il reste peu à gagner : le TF-IDF et BERT n'apportent presque plus rien, Doc2Vec 1,2 % et le BERT fine-tuné 1,3 %. Adapter le modèle de langue à la tâche donne donc le meilleur résultat, mais un Doc2Vec court s'en approche pour un coût bien plus faible.
 
-**Les biographies.** La biographie Wikipédia de l'artiste, résumée par BERT, n'améliore pas le modèle : en validation croisée, l'erreur augmente dans tous les cas, de 2,0 % en plus des douze variables. Elle décrit l'artiste et non la chanson, et ses nombreuses colonnes aident sans doute le modèle à reconnaître les artistes d'entraînement plutôt qu'à prédire de nouveaux artistes.
+**Les biographies.** La biographie Wikipédia de l'artiste, résumée par BERT, n'améliore pas le modèle : en validation croisée, l'erreur augmente dans tous les cas, de 2,4 % en plus des douze variables. Elle décrit l'artiste et non la chanson, et ses nombreuses colonnes aident sans doute le modèle à reconnaître les artistes d'entraînement plutôt qu'à prédire de nouveaux artistes.
 
 **Le modèle retenu** réunit les métadonnées, les douze variables des paroles et le score du BERT fine-tuné. Par rapport à la baseline, son erreur baisse de 7,1 % en validation croisée et de 8,1 % sur le test, où il explique 47 % de la variance de la danceability, contre 38 % au départ. L'essentiel de ce gain vient des douze variables. Ces résultats traduisent une amélioration prédictive et non un effet causal.

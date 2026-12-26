@@ -170,7 +170,8 @@ def reduce_with_pca(train, evaluated, columns, share):
 
     Chaque texte compte une fois (drop_duplicates) : sinon, la biographie d'un artiste compterait autant
     de fois qu'il a de chansons. Pas de standardisation : les nombres d'un vecteur sont de même nature."""
-    pca = PCA(n_components=share).fit(train[columns].dropna().drop_duplicates())
+    texts = train[columns].dropna().drop_duplicates().astype("float64")   # nombres plus précis : même résultat sur tout ordinateur
+    pca = PCA(n_components=share).fit(texts)
     components = [f"pca_{column}" for column in columns[:pca.n_components_]]   # bert_0 -> pca_bert_0
 
     tables = []
@@ -297,7 +298,8 @@ def make_figures(df, scores, summary, best):
     train = df[df["split"] == "train"]
     variances = {}
     for name, source in [("BERT paroles", "bert"), ("BERT biographie", "biographie")]:
-        pca = PCA().fit(train[SAVED_COLUMNS[source]].dropna().drop_duplicates())   # les mêmes lignes que dans reduce_with_pca()
+        texts = train[SAVED_COLUMNS[source]].dropna().drop_duplicates().astype("float64")   # comme dans reduce_with_pca()
+        pca = PCA().fit(texts)
         variances[name] = pca.explained_variance_ratio_.cumsum()     # avec 1 composante, puis 2, puis 3...
     viz.plot_pca_components(variances, PCA_SHARES, out_dir)
 

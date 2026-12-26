@@ -53,8 +53,8 @@ Mesuré dans la partie 8 (expérience [`baseline_vs_texts`](../../8_experiments/
 |---|---:|---:|---:|---:|
 | Rien (sans biographie) | – | **0,1248** | – | – |
 | Les 256 nombres de BERT | 256 | 0,1284 | +2,9 % | 0 sur 5 |
-| Une PCA qui garde 90 % de la variance | 150 | 0,1273 | +2,0 % | 1 sur 5 |
-| Une PCA qui garde 80 % de la variance | 108 | 0,1276 | +2,2 % | 1 sur 5 |
+| Une PCA qui garde 90 % de la variance | 150 | 0,1277 | +2,4 % | 0 sur 5 |
+| Une PCA qui garde 80 % de la variance | 108 | 0,1279 | +2,5 % | 1 sur 5 |
 
 **La biographie n'aide pas** une fois les 12 variables présentes. La PCA limite la perte, sans la supprimer.
 
