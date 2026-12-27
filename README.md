@@ -14,12 +14,12 @@ La variable cible est `danceability`. Les autres variables audio calculées par 
 |---|---|---|
 | 1. Exploration | Télécharger et analyser le dataset Spotify de Kaggle. | Réalisé |
 | 2. Nettoyage | Supprimer les observations manquantes, les durées aberrantes et les doublons ; identifier l'artiste principal. | Réalisé |
-| 3. Scraping | Collecter les paroles (LRCLIB), les métadonnées et relations des artistes (ListenBrainz, MusicBrainz) et leurs pages Wikipédia. | Réalisé |
-| 4. Jeu commun | Garder les 23 690 morceaux présents dans toutes les sources et fixer le découpage train / test. | Réalisé |
+| 3. Scraping | Collecter les paroles (LRCLIB), l'identité des artistes et les artistes similaires (ListenBrainz), puis leurs pages Wikipédia, trouvées grâce à Wikidata. | Réalisé |
+| 4. Jeu commun | Garder les 26 319 morceaux présents dans toutes les sources et fixer le découpage train / test. | Réalisé |
 | 5. Variables | Calculer des métriques directement sur les données collectées (paroles : volume, répétition, sentiment, rythme…). | Paroles réalisées |
 | 6. Text Mining | Préparer les textes, puis les transformer en variables explicatives (paroles, biographies Wikipédia). | Paroles : prétraitement, TF-IDF, Doc2Vec, BERT et BERT fine-tuné réalisés. Biographies : BERT réalisé |
 | 7. Link Analysis | Construire les graphes de relations et calculer des indicateurs de réseau. | À réaliser |
-| 8. Expériences | Entraîner la baseline (durée, genre Spotify, caractère explicite), puis lui comparer les modèles enrichis selon le même protocole. | Réalisé pour les paroles et les biographies, seules puis réunies dans un modèle complet : [tous les résultats en un tableau](results/8_experiments/README.md). Link Analysis à venir |
+| 8. Expériences | Entraîner la baseline (durée, genre Spotify, caractère explicite), puis lui comparer les modèles enrichis selon le même protocole. | Réalisé pour les paroles et les biographies, seules puis réunies : [tous les résultats en un tableau](results/8_experiments/README.md). Link Analysis à venir |
 
 Ces numéros sont ceux des dossiers de `src/`, `data/` et `results/`.
 
@@ -31,7 +31,7 @@ Le dataset brut contient 114 000 lignes. Le nettoyage conserve 81 186 morceaux e
 
 Les scripts correspondants sont `src/p1_load_explore/explore.py` et `src/p2_clean/clean.py`.
 
-La modélisation porte sur les **23 690 morceaux présents dans toutes les sources** (paroles anglaises ou instrumental, page Wikipédia de l'artiste, artiste identifié dans ListenBrainz). Voir [le jeu commun](results/4_common_dataset/README.md).
+La modélisation porte sur les **26 319 morceaux présents dans toutes les sources** (paroles anglaises ou instrumental, page Wikipédia de l'artiste, artiste identifié dans ListenBrainz). Voir [le jeu commun](results/4_common_dataset/README.md).
 
 ## 4. Modèle de référence (baseline)
 
@@ -46,38 +46,33 @@ Indicateurs :
 
 Les résultats et paramètres sont enregistrés dans `results/8_experiments/baseline/`. Le script est `src/p8_experiments/baseline.py`.
 
-## 5. Enrichissement Wikipédia
+## 5. Les données collectées sur le web
 
+| Source | Ce qu'elle apporte | Comment on l'interroge |
+|---|---|---|
+| **LRCLIB** | Les paroles, avec le moment où chaque ligne est chantée | API |
+| **ListenBrainz** | L'identifiant unique de chaque artiste, sa fiche, ses écoutes et les artistes similaires | API |
+| **Wikidata** | Le lien entre cet identifiant et la bonne page Wikipédia | Requête SPARQL |
+| **Wikipédia** | La biographie, les genres, l'origine et les catégories de l'artiste | Page HTML, lue avec BeautifulSoup |
 
-Le script `src/p3_scraping/wikipedia.py` utilise Requests pour télécharger les pages HTML et BeautifulSoup pour en extraire les informations. Il traite les noms d'artistes principaux uniques afin d'éviter les requêtes répétées pour chaque morceau.
+**Le principe** : un nom d'artiste ne suffit pas, car plusieurs artistes peuvent porter le même. On retrouve donc l'artiste à partir d'une de ses chansons, dont le titre, l'artiste et la durée doivent concorder. Dans le doute, le morceau est laissé de côté : aucune donnée n'est inventée.
 
-Le pipeline comprend la recherche d'une page candidate, la vérification heuristique de l'identité et du contexte musical, l'extraction de l'infobox et du texte introductif, puis la sauvegarde progressive dans SQLite. Le scraper respecte les restrictions de crawling et espace les requêtes. Les cas non identifiés sont conservés sans inventer de données.
-
-### Bilan de la collecte (16 décembre 2026)
-
-| Indicateur | Résultat |
+| Étape | Morceaux restants |
 |---|---:|
-| Artistes traités | 17 647 |
-| Correspondances automatiques | 7 287 (41,29 %) |
-| Morceaux couverts | 44 899 (55,30 %) |
+| Table nettoyée | 81 186 |
+| Paroles en anglais, ou instrumental (LRCLIB) | 35 958 |
+| Artiste identifié (ListenBrainz) | 31 644 |
+| Page Wikipédia en anglais : **le jeu commun** | **26 319** |
 
-Une correspondance automatique n'est pas une validation manuelle. La couverture est inégale, notamment pour les noms non latins. Les liens entre artistes ne sont pas collectés sur Wikipédia : ils viennent de ListenBrainz.
+Chaque site est interrogé avec des pauses entre les requêtes, et une collecte interrompue reprend où elle en était. Le détail est dans le [README de la partie 3](results/3_scraping/README.md).
 
-### Fichiers produits
-
-Dans `data/3_scraped/wikipedia/` :
-
-- `artists_wikipedia.parquet` : données tabulaires des artistes, destinées à l'analyse Python.
-- `artists_wikipedia.csv` : export lisible et consultable.
-- `checkpoint.sqlite3` : sauvegarde de la collecte et reprise après interruption.
-
-Les données sont partagées sur Git, sauf `artist_relationships.csv` (287 Mo, trop lourd pour GitHub) : la même table est dans `data/3_scraped/listenbrainz/parquet/`. Les URL Wikipédia sont conservées pour la traçabilité et l'attribution des textes ; respecter les conditions de réutilisation applicables en cas de redistribution.
+Les données sont partagées sur Git, sauf les pages Wikipédia entières (278 Mo, trop lourd pour GitHub). Les adresses des pages sont conservées dans `artists_wikipedia.csv`, pour citer les textes.
 
 ## 6. Exploitation et hypothèses à tester
 
-Les informations Wikipédia peuvent apporter un contexte musical complémentaire au genre Spotify : sous-genres, période d'activité, instruments, caractéristiques lexicales de l'introduction.
+Les informations Wikipédia peuvent apporter un contexte musical complémentaire au genre Spotify : sous-genres, période d'activité, instruments.
 
-Le Link Analysis vise à distinguer les relations ListenBrainz (artistes similaires, membres, collaborations, etc.) des co-crédits Spotify obtenus à partir de la colonne `artists`. Des indicateurs comme le degré ou le PageRank pourront être testés comme variables explicatives. Leur utilité pour la danceability n'est pas présumée : elle doit être mesurée.
+Le Link Analysis pourra s'appuyer sur trois types de liens : les artistes similaires et les crédits de musiciens de ListenBrainz, et les duos, visibles dans la colonne `artists` de Spotify. Des indicateurs comme le degré ou le PageRank pourront être testés comme variables explicatives. Leur utilité pour la danceability n'est pas présumée : elle doit être mesurée.
 
 Expériences proposées : baseline seule, baseline + métadonnées Wikipédia, baseline + texte, baseline + réseau, puis combinaison des enrichissements. Les expériences devront conserver la même population de test et la même séparation groupée ; les données manquantes seront gérées explicitement. Les transformations apprises (vocabulaire, imputations, etc.) seront ajustées uniquement sur le train de chaque pli. Le périmètre de construction du graphe devra être explicité pour éviter de confondre une évaluation inductive avec une évaluation transductive.
 
@@ -93,14 +88,16 @@ uv run python src/main.py          # toutes les étapes, sauf les collectes
 uv run python src/main.py clean    # une seule étape
 ```
 
-Collecte Wikipédia :
+Les collectes sur le web se lancent à part, dans cet ordre :
 
 ```bash
-uv run python src/p3_scraping/wikipedia.py --limit 50
-uv run python src/p3_scraping/wikipedia.py --all
+uv run python src/main.py lrclib          # 13 à 14 h
+uv run python src/main.py lyrics_filter   # 1 à 2 min : choix des chansons
+uv run python src/main.py listenbrainz    # environ 4 h
+uv run python src/main.py wikipedia       # environ 4 h
 ```
 
-La collecte complète peut être longue. Elle reprend automatiquement les artistes non encore traités à partir de la sauvegarde SQLite. Ne pas supprimer le checkpoint pour reprendre une collecte interrompue. Il n'est pas nécessaire de relancer le scraping si les fichiers complets sont déjà disponibles.
+Il n'est pas nécessaire de les relancer : les fichiers collectés sont déjà dans le dépôt. Pour le faire quand même, il faut copier `api_keys.example.txt` sous le nom `api_keys.txt` et le remplir.
 
 ## 8. Organisation du dépôt
 
@@ -109,17 +106,16 @@ src/
   main.py                       # lance une étape ou tout (sauf les collectes)
   p1_load_explore/              # téléchargement et exploration du dataset Spotify
   p2_clean/                     # nettoyage du dataset Spotify
-  p3_scraping/                  # collectes : lrclib, listenbrainz, wikipedia
-  p4_common_dataset/            # tri des paroles, morceaux communs à toutes les sources, train / test
-  p5_features/                  # variables tirées directement des données (métriques des paroles)
+  p3_scraping/                  # collectes (lrclib, listenbrainz, wikipedia) et choix des chansons
+  p4_common_dataset/            # morceaux communs à toutes les sources, train / test
+  p5_features/                  # nettoyage des paroles, puis variables tirées directement d'elles
   p6_text_mining/               # préparation des textes, vecteurs TF-IDF, Doc2Vec et BERT, fine-tuning de BERT
   p7_link_analysis/             # graphe d'artistes (à venir)
-  p8_experiments/               # la baseline, puis ce qu'apportent les 12 variables et les textes
+  p8_experiments/               # la baseline, puis ce qu'apportent les 10 variables et les textes
   outils/                       # configuration, modèles, évaluation, figures et fonctions communes
-scripts/                       # tests des API, lancés une fois (hors pipeline)
 data/                          # 1_raw, 2_clean, 3_scraped, 4_common_dataset, 5_features, 6_text_mining
 results/                       # même numérotation que src/
-rapport_MLSMM2153_group_x.pdf  # rapport (seul le PDF est dans Git, pas les fichiers LaTeX)
+rapport_MLSMM2153_group_11.pdf # rapport (seul le PDF est dans Git, pas les fichiers LaTeX)
 Enonce - Projet Web Mining*.pdf  # énoncé du projet
 pyproject.toml                 # dépendances Python
 uv.lock                        # versions des dépendances
@@ -131,14 +127,12 @@ Les fichiers de `data/` utilisent deux formats, selon ce qu'ils contiennent :
 
 | Format | Pour quoi | Exemples |
 |---|---|---|
-| **CSV** | Les petites tables qu'on veut ouvrir et lire | `clean_dataset_spotify.csv`, `common_dataset.csv`, `lyrics_features.csv` |
+| **CSV** | Les tables qu'on veut ouvrir et lire | `clean_dataset_spotify.csv`, `common_dataset.csv`, `artists_wikipedia.csv`, `lyrics_features.csv` |
 | **Parquet** | Les textes longs et les vecteurs | `lyrics_clean.parquet`, `lyrics_tfidf.parquet`, `lyrics_doc2vec.parquet`, `lyrics_bert.parquet` |
 
 - **Le CSV est lisible par tout le monde** : il s'ouvre dans VS Code, Excel ou GitHub, sans écrire de code. Pour une petite table, Parquet ne ferait presque rien gagner.
 - **Parquet compresse les données** : c'est utile pour les paroles et les vecteurs, car GitHub refuse les fichiers de plus de 100 Mo.
 - **Parquet garde les textes vides** : dans un CSV, un texte vide est relu comme une valeur manquante. Or nos scripts reconnaissent un instrumental à son texte vide : avec un CSV, ils le prendraient pour une chanson.
 - **On ne perd rien en lisibilité** : des paroles sur plusieurs lignes, ou 1 000 colonnes de nombres, ne se lisent pas à l'œil dans un CSV.
-
-Les données collectées sur ListenBrainz et Wikipédia existent dans les deux formats.
 
 Les expériences réalisées sont documentées dans le [README de la partie 8](results/8_experiments/README.md).

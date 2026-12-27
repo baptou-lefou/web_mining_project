@@ -3,15 +3,15 @@
 Lancement : uv run python src/p8_experiments/baseline_vs_texts.py   (environ 50 min)
 Besoins :
   - la baseline déjà lancée (p8_experiments/baseline.py), pour ses hyperparamètres ;
-  - les 12 variables des paroles data/5_features/lyrics_features.csv (partie 5) ;
+  - les 10 variables des paroles data/5_features/lyrics_features.csv (partie 5) ;
   - les lemmes et les vecteurs de data/6_text_mining/ (partie 6).
 
 Le principe : un texte peut devenir des colonnes de plusieurs façons, plus ou moins nombreuses.
   1. On essaie plusieurs versions de chaque texte (VERSIONS), sur les 5 plis seulement ;
-  2. on garde la meilleure : la plus petite RMSE de validation croisée avec les 12 variables, car c'est le
+  2. on garde la meilleure : la plus petite RMSE de validation croisée avec les 10 variables, car c'est le
      modèle final. Le test ne sert jamais à choisir ;
   3. on compare les meilleures versions entre elles, sur les 5 plis puis sur le test : c'est le résumé.
-Chaque texte est ajouté à la baseline, puis à la baseline + les 12 variables, et comparé au même modèle sans
+Chaque texte est ajouté à la baseline, puis à la baseline + les 10 variables, et comparé au même modèle sans
 texte : l'écart vient donc du texte, et de rien d'autre.
 
 Étapes :
@@ -91,8 +91,8 @@ VERSIONS = {
 COMBINATIONS = [("Doc2Vec", "BERT biographie"), ("BERT paroles fine-tuné", "BERT biographie")]
 
 # Les deux modèles de chaque texte : leur nom -> les variables ajoutées à la baseline, en plus du texte
-MODELS = {"baseline": [], "+ 12 var.": config.LYRICS_FEATURES}
-FINAL_MODEL = "+ 12 var."   # celui qui décide de la meilleure version
+MODELS = {"baseline": [], "+ 10 var.": config.LYRICS_FEATURES}
+FINAL_MODEL = "+ 10 var."   # celui qui décide de la meilleure version
 
 # Les colonnes déjà calculées par la partie 6 : il n'y a qu'à les relire
 SAVED_COLUMNS = {
@@ -104,7 +104,7 @@ SAVED_COLUMNS = {
 
 # --- 1. Données ------------------------------------------------------------------
 def load_texts():
-    """La table commune et les 12 variables, avec les lemmes et les vecteurs calculés par la partie 6."""
+    """La table commune et les 10 variables, avec les lemmes et les vecteurs calculés par la partie 6."""
     df = load_table()
     for path, script in [(config.LYRICS_LEMMAS_PATH, "lyrics_preprocessing.py"),
                          (config.LYRICS_BERT_PATH, "bert_vectors.py"),
@@ -262,7 +262,7 @@ def choose_texts(scores):
 
 
 def build_table(scores, texts, with_test):
-    """Une ligne par texte, sans puis avec les 12 variables. « plis » = sur combien des 5 plis l'erreur est plus
+    """Une ligne par texte, sans puis avec les 10 variables. « plis » = sur combien des 5 plis l'erreur est plus
     petite qu'avec le même modèle sans texte. with_test : ajoute le nombre de colonnes et les scores du test."""
     table = pd.DataFrame(index=pd.Index(texts, name="texte ajouté"))
     test = scores[scores["fold"] == "test"].set_index("text")

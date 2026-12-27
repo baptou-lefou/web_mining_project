@@ -7,7 +7,7 @@ lisant ses paroles.
 
 Lancement : uv run python src/p6_text_mining/lyrics_bert_finetuned.py   (environ 2 heures)
 Besoins :
-  - les paroles nettoyées data/4_common_dataset/lyrics_clean.parquet ;
+  - les paroles nettoyées data/5_features/lyrics_clean.parquet ;
   - la table commune data/4_common_dataset/common_dataset.csv, pour la danceability, les artistes
     et le découpage train / test ;
   - une carte graphique NVIDIA : sans elle, l'entraînement serait beaucoup trop long.

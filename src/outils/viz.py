@@ -204,13 +204,13 @@ RMSE_AXIS = (0.115, 0.139)
 
 def plot_texts_rmse(summary, out_dir):
     """RMSE de chaque texte, en validation croisée et sur le test. À gauche : la baseline, sans texte puis
-    avec chaque texte. À droite : la même chose avec les 12 variables des paroles.
+    avec chaque texte. À droite : la même chose avec les 10 variables des paroles.
     summary : le grand tableau de p8_experiments/baseline_vs_texts.py."""
     rows = np.arange(len(summary))
     names = ["sans texte"] + [f"+ {text}" for text in summary["texte ajouté"][1:]]
 
     fig, axes = plt.subplots(1, 2, sharex=True, sharey=True, figsize=(14, 1 + 0.6 * len(summary)))
-    for ax, model, title in [(axes[0], "baseline", "Baseline"), (axes[1], "+ 12 var.", "Baseline + 12 variables")]:
+    for ax, model, title in [(axes[0], "baseline", "Baseline"), (axes[1], "+ 10 var.", "Baseline + 10 variables")]:
         for score, label, color, shift in [("RMSE CV", "en CV", BLUE, -0.2), ("RMSE test", "sur le test", GREY, 0.2)]:
             bars = ax.barh(rows + shift, summary[f"{model} : {score}"], height=0.38, color=color, label=f"RMSE {label}")
             ax.bar_label(bars, fmt="%.4f", padding=3, fontsize=9,
@@ -233,7 +233,7 @@ def plot_texts_rmse(summary, out_dir):
 
 def plot_versions(rmse, reference, best, title, filename, out_dir, apart=None):
     """La RMSE de chaque version d'un même texte, de la plus grande à la plus petite. À gauche : ajoutée à la
-    baseline. À droite : ajoutée à la baseline + les 12 variables.
+    baseline. À droite : ajoutée à la baseline + les 10 variables.
     rmse : une ligne par version, une colonne par modèle. reference : la même chose, sans texte.
     best : la version gardée, marquée par un gros point.
     apart : un autre modèle (le BERT fine-tuné), en rouge et sans ligne : ce n'est pas une version réduite."""
@@ -248,7 +248,7 @@ def plot_versions(rmse, reference, best, title, filename, out_dir, apart=None):
     low, high = min(gaps.min().min(), 0) - 0.0012, max(gaps.max().max(), 0) + 0.0012
 
     fig, axes = plt.subplots(1, 2, figsize=(14, 5.5))
-    for ax, model, name in [(axes[0], "baseline", "Baseline"), (axes[1], "+ 12 var.", "Baseline + 12 variables")]:
+    for ax, model, name in [(axes[0], "baseline", "Baseline"), (axes[1], "+ 10 var.", "Baseline + 10 variables")]:
         without_text = reference[model].iloc[0]
         ax.axhline(without_text, color="black", ls="--", lw=1.3, label="sans texte")
         ax.text(1.01, without_text, f"{without_text:.4f}", transform=ax.get_yaxis_transform(), va="center")   # au bout du trait

@@ -14,13 +14,13 @@
 ## Les étapes
 
 ```
-load_biographies()   4 698 artistes, chacun avec sa biographie
+load_biographies()   4 855 artistes, chacun avec sa biographie
 save_vectors()       BERT lit chaque biographie  ->  256 nombres par artiste
 ```
 
 | Fonction | Rôle |
 |---|---|
-| `load_biographies` | Lit la biographie de chaque artiste du jeu commun. C'est le début de sa page Wikipédia (109 mots en médiane) |
+| `load_biographies` | Lit la biographie de chaque artiste du jeu commun. C'est le début de sa page Wikipédia (114 mots en médiane) |
 | `save_vectors` | Fait lire les biographies à BERT, puis enregistre les vecteurs. C'est la fonction déjà utilisée pour les paroles |
 
 Si le fichier de sortie existe déjà, il n'est pas recalculé. Pour le refaire, il faut le supprimer.
@@ -33,7 +33,7 @@ Si le fichier de sortie existe déjà, il n'est pas recalculé. Pour le refaire,
 
 ## Une biographie par artiste, pas par chanson
 
-C'est la grande différence avec les paroles. Le train compte 18 952 chansons, mais seulement **3 759 biographies**.
+C'est la grande différence avec les paroles. Le train compte 21 055 chansons, mais seulement **3 885 biographies**.
 
 Avec 256 colonnes, XGBoost peut donc s'en servir pour reconnaître un artiste et retenir sa danceability habituelle. Cela ne sert à rien pour un nouvel artiste. Or, dans nos plis et dans le test, les artistes sont **toujours nouveaux**. C'est pour cela que la partie 8 essaie aussi de réduire ces nombres avec une **PCA**, à 90 % puis à 80 % de la variance.
 
@@ -47,21 +47,21 @@ La PCA, elle, apprend sur les biographies. Elle est donc réapprise dans chaque 
 
 ## Ce que ça apporte à XGBoost
 
-Mesuré dans la partie 8 (expérience [`baseline_vs_texts`](../../8_experiments/baseline_vs_texts/interpretation.md)), en plus de la baseline et des 12 variables des paroles :
+Mesuré dans la partie 8 (expérience [`baseline_vs_texts`](../../8_experiments/baseline_vs_texts/interpretation.md)), en plus de la baseline et des 10 variables des paroles :
 
 | Ce qu'on ajoute | Colonnes | RMSE en CV | Effet sur l'erreur | Plis améliorés |
 |---|---:|---:|---:|---:|
-| Rien (sans biographie) | – | **0,1248** | – | – |
-| Les 256 nombres de BERT | 256 | 0,1284 | +2,9 % | 0 sur 5 |
-| Une PCA qui garde 90 % de la variance | 150 | 0,1277 | +2,4 % | 0 sur 5 |
-| Une PCA qui garde 80 % de la variance | 108 | 0,1279 | +2,5 % | 1 sur 5 |
+| Rien (sans biographie) | – | **0,1250** | – | – |
+| Les 256 nombres de BERT | 256 | 0,1296 | +3,6 % | 0 sur 5 |
+| Une PCA qui garde 90 % de la variance | 150 | 0,1277 | +2,1 % | 0 sur 5 |
+| Une PCA qui garde 80 % de la variance | 108 | 0,1277 | +2,1 % | 0 sur 5 |
 
-**La biographie n'aide pas** une fois les 12 variables présentes. La PCA limite la perte, sans la supprimer.
+**La biographie n'aide pas** une fois les 10 variables présentes. La PCA limite la perte, sans la supprimer.
 
-C'est aussi le cas quand on ajoute la biographie à un modèle qui lit déjà les paroles, avec Doc2Vec ou avec le BERT fine-tuné : l'erreur augmente de 2,5 % et de 2,7 %.
+C'est aussi le cas quand on ajoute la biographie à un modèle qui lit déjà les paroles, avec Doc2Vec ou avec le BERT fine-tuné : l'erreur augmente de 2,0 % et de 1,6 %.
 
 ## Limites
 
 - **Une biographie décrit l'artiste, pas la chanson** : elle ne distingue pas deux chansons du même artiste.
-- **Les biographies sont courtes** : c'est le début de la page Wikipédia, 109 mots en médiane.
+- **Les biographies sont courtes** : c'est le début de la page Wikipédia, 114 mots en médiane.
 - **Les dimensions de BERT ne s'interprètent pas** : on ne sait pas quels mots de la biographie comptent.

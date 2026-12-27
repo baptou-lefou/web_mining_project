@@ -11,7 +11,7 @@ Deux sortes de textes, lues par le même modèle, avec les mêmes réglages :
 
 Lancement : uv run python src/p6_text_mining/bert_vectors.py
 Besoins :
-  - les paroles nettoyées data/4_common_dataset/lyrics_clean.parquet, et non les lemmes : BERT a
+  - les paroles nettoyées data/5_features/lyrics_clean.parquet, et non les lemmes : BERT a
     besoin des mots vides, de l'ordre des mots et de la ponctuation ;
   - les pages Wikipédia data/3_scraped/wikipedia/artists_wikipedia.csv ;
   - la table commune data/4_common_dataset/common_dataset.csv, pour la liste des morceaux et des artistes ;
@@ -63,7 +63,7 @@ TOKEN_LIMITS = {
 #   - le modèle est entraîné pour ça (méthode « Matryoshka ») : l'essentiel de l'information est
 #     dans les 256 premiers nombres. 256 est la taille réduite prévue par ses auteurs, pas une
 #     valeur prise au hasard. Dans leurs tests, le score moyen passe seulement de 62,6 à 61,2 ;
-#   - le train a 18 952 morceaux : cela fait 74 morceaux par colonne avec 256 dimensions, contre 25
+#   - le train a 21 055 morceaux : cela fait 82 morceaux par colonne avec 256 dimensions, contre 27
 #     avec 768. Moins de colonnes, c'est moins de risque de surapprentissage et un XGBoost plus rapide ;
 #   - il n'y a rien à apprendre sur nos données. Une PCA réduirait aussi la taille, mais il faudrait
 #     la réapprendre dans chaque pli pour éviter une fuite.
@@ -79,7 +79,7 @@ BATCH_SIZE = 8   # textes calculés en même temps : peu, pour tenir dans la mé
 # --- Textes ----------------------------------------------------------------------
 def load_lyrics():
     """Les paroles de chaque morceau de la table commune (texte vide pour un instrumental)."""
-    check_file(config.LYRICS_CLEAN_PATH, "p4_common_dataset/lyrics_clean.py")
+    check_file(config.LYRICS_CLEAN_PATH, "p5_features/lyrics_features.py")
     common = pd.read_csv(config.COMMON_PATH, usecols=["track_id"])
     lyrics = pd.read_parquet(config.LYRICS_CLEAN_PATH, columns=["track_id", "lyrics_clean"])
     return common.merge(lyrics, on="track_id", how="left", validate="one_to_one")

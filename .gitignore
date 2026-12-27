@@ -5,8 +5,8 @@ __pycache__/
 
 # Données 
 # Fichiers refusés par GitHub (maximum 100 Mo)
-# Relations ListenBrainz (287 Mo) : la même table est dans parquet/
-data/3_scraped/listenbrainz/artist_relationships.csv
+# Pages Wikipédia complètes (plusieurs centaines de Mo) : gardées seulement sur le PC
+data/3_scraped/wikipedia/html/
 # BERT fine-tuné (environ 600 Mo) : gardé seulement sur le PC qui l'a entraîné
 data/6_text_mining/bert_finetuned_model/
 

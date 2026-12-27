@@ -1,4 +1,4 @@
-"""Partie 8 : apport des 12 variables des paroles à la baseline.
+"""Partie 8 : apport des 10 variables des paroles à la baseline.
 
 Lancement : uv run python src/p8_experiments/baseline_vs_lyrics_features.py   (environ 3 minutes)
 Besoins :
@@ -8,8 +8,8 @@ Besoins :
 
 Modèles comparés, tous avec XGBoost et les hyperparamètres de la baseline (aucune recherche) :
   A : la baseline (duration_ms, explicit, track_genre)
-  B : la baseline + les 12 variables des paroles
-  C : la baseline + une seule variable, pour chacune des 12
+  B : la baseline + les 10 variables des paroles
+  C : la baseline + une seule variable, pour chacune des 10
 
 Protocole : celui de baseline.py. Mêmes morceaux, même découpage train / test, mêmes 5 plis
 groupés par artiste. Un gain est toujours calculé par rapport à A, sur le même pli.
@@ -17,14 +17,14 @@ Un gain positif veut dire « mieux », pour les trois mesures (R², MAE, RMSE).
 Le classement des variables se fait sur la validation croisée, jamais sur le test.
 
 Étapes :
-  1. evaluate_models() : mesure les 14 modèles sur les 5 plis, puis sur le test ;
+  1. evaluate_models() : mesure les 12 modèles sur les 5 plis, puis sur le test ;
   2. add_gains() : compare chaque modèle à la baseline, pli par pli ;
   3. build_performances() : résume chaque modèle en une ligne ;
-  4. rank_features() : classe les 12 variables.
+  4. rank_features() : classe les 10 variables.
 
 Sorties dans results/8_experiments/baseline_vs_lyrics_features/ :
   performances.csv     une ligne par modèle : CV, test, gains
-  ranking.csv          les 12 variables classées sur leur gain moyen de RMSE en CV
+  ranking.csv          les 10 variables classées sur leur gain moyen de RMSE en CV
   fold_scores.csv      les scores et les gains de chaque modèle sur chaque pli
   figures/             comparaison des modèles, classement des gains
 interpretation.md (même dossier) est écrit à la main à partir de ces CSV : à relire si on relance.
@@ -43,9 +43,9 @@ from outils.evaluation import FOLDS, fit_and_score, load_table, make_pairs  # no
 PART_TITLE = "PARTIE 8 : BASELINE + VARIABLES DES PAROLES"
 OUT_DIR = config.EXPERIMENTS_DIR / "baseline_vs_lyrics_features"
 
-# Les 14 modèles : leur nom -> les variables ajoutées à la baseline
+# Les 12 modèles : leur nom -> les variables ajoutées à la baseline
 BASELINE_NAME = "A. Baseline"
-ALL_NAME = "B. Baseline + 12 variables"
+ALL_NAME = "B. Baseline + 10 variables"
 MODELS = {BASELINE_NAME: [], ALL_NAME: config.LYRICS_FEATURES}
 for feature in config.LYRICS_FEATURES:
     MODELS[f"C. + {feature}"] = [feature]
@@ -56,7 +56,7 @@ MIN_FOLDS_IMPROVED = 4   # « stable » : gain moyen positif et au moins 4 plis 
 
 # --- Évaluation ----------------------------------------------------------------
 def evaluate_models(df):
-    """Mesure les 14 modèles sur les 5 plis, puis sur le test. Une ligne par modèle et par pli."""
+    """Mesure les 12 modèles sur les 5 plis, puis sur le test. Une ligne par modèle et par pli."""
     pairs = make_pairs(df)
     rows = []
     for model, features in MODELS.items():
@@ -104,7 +104,7 @@ def build_performances(scores):
 
 # --- Classement ----------------------------------------------------------------
 def rank_features(fold_scores, performances):
-    """Les 12 variables, classées sur leur gain moyen de RMSE en CV (jamais sur le test).
+    """Les 10 variables, classées sur leur gain moyen de RMSE en CV (jamais sur le test).
     Chaque gain est aussi comparé à celui d'is_instrumental seule : les métriques valent 0
     ou NaN pour un instrumental, donc elles révèlent en partie cette information."""
     gains = fold_scores.pivot(index="fold", columns="model", values="gain_rmse")
@@ -138,7 +138,7 @@ if __name__ == "__main__":
     print_part(PART_TITLE)
     df = load_table()
 
-    print_section("Évaluation des 14 modèles")
+    print_section("Évaluation des 12 modèles")
     scores = add_gains(evaluate_models(df))
     performances = build_performances(scores)
     fold_scores = scores[scores["fold"] != "test"].drop(columns="n_features")
@@ -156,8 +156,8 @@ if __name__ == "__main__":
     print_table(shown[["cv_rmse_mean", "cv_mae_mean", "cv_r2_mean", "test_rmse", "test_mae", "test_r2"]],
                 "Performances (CV sur le train, puis test)", decimals=4)
     print_table(ranking.set_index("rank")[["feature", "gain_cv_rmse_mean", "folds_improved", "status", "gain_vs_is_instrumental"]],
-                "Classement des 12 variables (gain moyen de RMSE en CV)", decimals=5)
+                "Classement des 10 variables (gain moyen de RMSE en CV)", decimals=5)
 
     # Les gains ne s'additionnent pas : les variables se recoupent
-    print(f"\nSomme des 12 gains individuels : {ranking['gain_cv_rmse_mean'].sum():.5f}, "
-          f"gain des 12 variables ensemble : {shown.loc[ALL_NAME, 'gain_cv_rmse_mean']:.5f}")
+    print(f"\nSomme des 10 gains individuels : {ranking['gain_cv_rmse_mean'].sum():.5f}, "
+          f"gain des 10 variables ensemble : {shown.loc[ALL_NAME, 'gain_cv_rmse_mean']:.5f}")

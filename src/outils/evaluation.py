@@ -1,7 +1,7 @@
 """La façon d'évaluer un modèle, la même pour toutes les expériences de la partie 8.
 Ce fichier ne se lance pas seul.
 
-  1. load_table() : lit la table commune, avec les 12 variables des paroles ;
+  1. load_table() : lit la table commune, avec les 10 variables des paroles ;
   2. make_pairs() : prépare les 5 plis du train, puis le test ;
   3. fit_and_score() : entraîne XGBoost, puis le mesure sur des morceaux qu'il n'a jamais vus.
 """
@@ -19,7 +19,7 @@ FOLDS = ["1", "2", "3", "4", "5", "test"]   # le nom des 6 couples de make_pairs
 
 
 def load_table():
-    """La table commune (p4_common_dataset), avec les 12 variables des paroles (p5_features)."""
+    """La table commune (p4_common_dataset), avec les 10 variables des paroles (p5_features)."""
     check_file(config.COMMON_PATH, "p4_common_dataset/common_dataset.py")
     check_file(config.LYRICS_FEATURES_PATH, "p5_features/lyrics_features.py")
     df = pd.read_csv(config.COMMON_PATH)

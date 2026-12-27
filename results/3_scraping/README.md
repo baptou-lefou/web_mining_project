@@ -1,28 +1,25 @@
 # Partie 3 : collectes sur le web (scraping)
 
-> **En bref** : on enrichit chaque morceau de la table nettoyée avec des informations trouvées sur le web. **LRCLIB** donne ses paroles ; **ListenBrainz et MusicBrainz** donnent des métadonnées, des popularités et les relations entre artistes. Ces données serviront aux expériences enrichies de la partie 8, au text mining (partie 6) et à l'analyse de liens (partie 7).
+> **En bref** : on enrichit les morceaux de la table nettoyée avec trois sites. **LRCLIB** donne les paroles. **ListenBrainz** retrouve l'artiste avec certitude, et donne sa fiche, ses écoutes et les artistes similaires. **Wikipédia** donne sa biographie, ses genres et ses catégories. Ces données servent au jeu commun (partie 4), au text mining (partie 6), à l'analyse de liens (partie 7) et aux expériences (partie 8).
 
-Ce fichier suit chaque collecte **dans l'ordre où elle se déroule** : pour chaque étape, ce qui s'affiche dans le terminal, les appels envoyés, les fichiers créés ou complétés et leurs colonnes. Viennent ensuite les fonctions de chaque script, une par une, puis « Comment c'est fait concrètement » (limites des API, reprise, vérification des correspondances).
-
-Choix arrêtés le 16/12/2026.
+Pour chaque collecte, ce fichier décrit les étapes dans l'ordre, les fichiers produits, puis les fonctions du script, une par une.
 
 ## Vue d'ensemble
 
 Besoins :
-- la table nettoyée `data/2_clean/clean_dataset_spotify.csv` (81 186 morceaux, sans filtre de langue), produite par la partie 2 ;
+- la table nettoyée `data/2_clean/clean_dataset_spotify.csv` (81 186 morceaux), produite par la partie 2 ;
 - le fichier `api_keys.txt` à la racine du projet, **jamais commité** (il est dans `.gitignore`). Son modèle sans valeurs est `api_keys.example.txt`. Il contient :
-  - `LRCLIB_APP_ID` : identifiant d'application LRCLIB ;
-  - `LRCLIB_CONTACT` : adresse de contact, mise dans l'en-tête `User-Agent` de toutes les requêtes ;
+  - `LRCLIB_APP_ID` et `LRCLIB_CONTACT` : l'identifiant et l'adresse de contact envoyés à LRCLIB ;
   - `LISTENBRAINZ_TOKEN` : jeton gratuit, à créer sur https://listenbrainz.org/settings/.
 
-| Script | Rôle | Commande | Sorties | Durée estimée |
+| Ordre | Commande | Ce qu'elle collecte | Sorties | Durée |
 |---|---|---|---|---|
-| `p3_scraping/lrclib.py` | **Collecte 1** : paroles | `uv run python src/p3_scraping/lrclib.py` | `data/3_scraped/lrclib/` | environ 13 à 14 h |
-| `p3_scraping/listenbrainz.py` | **Collecte 2** : métadonnées, popularité, relations entre artistes | `uv run python src/p3_scraping/listenbrainz.py` | `data/3_scraped/listenbrainz/` | environ 7 à 15 h, selon la charge des serveurs |
-| `scripts/explore_lrclib_endpoints.py` | Teste les endpoints de LRCLIB (une requête chacun) et décrit ce qu'ils renvoient | `uv run python scripts/explore_lrclib_endpoints.py` | `results/3_scraping/lrclib_endpoints.md` | quelques secondes |
-| `scripts/explore_listenbrainz_endpoints.py` | Idem pour les 24 endpoints publics de ListenBrainz et MusicBrainz (code HTTP avec et sans jeton, exemple de champs) | `uv run python scripts/explore_listenbrainz_endpoints.py` | `results/3_scraping/listenbrainz_endpoints.md` | environ 1 min |
+| 1 | `uv run python src/p3_scraping/lrclib.py` | Les paroles | `data/3_scraped/lrclib/` | 13 à 14 h |
+| 2 | `uv run python src/p3_scraping/lyrics_filter.py` | Rien : choisit les chansons en anglais ou instrumentales | `data/3_scraped/lrclib/lyrics_selection.csv` | 1 à 2 min |
+| 3 | `uv run python src/p3_scraping/listenbrainz.py` | L'identité des artistes, leurs fiches, leurs écoutes, les artistes similaires | `data/3_scraped/listenbrainz/` | environ 4 h |
+| 4 | `uv run python src/p3_scraping/wikipedia.py` | Les pages Wikipédia des artistes | `data/3_scraped/wikipedia/` | environ 4 h |
 
-Les deux collectes sont indépendantes : on peut les lancer l'une après l'autre ou en même temps. Les deux scripts `explore_…` servent de documentation des API : ils ne sont pas nécessaires à la collecte, et leurs fichiers `.md` justifient le choix des appels gardés.
+L'ordre compte : ListenBrainz ne demande que les chansons choisies par `lyrics_filter.py`, et Wikipédia a besoin des identifiants d'artistes trouvés par ListenBrainz. Wikipédia peut démarrer dès que `artists.csv` est complet, pendant que ListenBrainz cherche encore les artistes similaires.
 
 ---
 
@@ -88,233 +85,209 @@ scrape_lrclib()
 
 ---
 
-## 2. ListenBrainz et MusicBrainz : métadonnées, popularité et relations entre artistes
+## 2. Choix des chansons : lesquelles ont des paroles utilisables ?
 
-Script : `src/p3_scraping/listenbrainz.py`. Les appels sont numérotés dans l'ordre où la collecte les envoie. Chaque étape a besoin que la précédente soit complète : si une étape a des éléments en échec, le script s'arrête et demande de relancer la même commande.
+Script : `src/p3_scraping/lyrics_filter.py`. Il n'interroge aucun site et ne modifie aucune parole. Il dresse la liste des chansons à garder : celles qui ont des paroles **en anglais**, et les **instrumentaux**.
 
-### Étape 1 : les morceaux
+| Étape | Ce qui est retiré | Chansons retirées | Chansons restantes |
+|---|---|---:|---:|
+| 0. Fichier LRCLIB | Point de départ : un morceau de la table nettoyée par ligne | 0 | 81 186 |
+| 1. Morceau non trouvé | Aucun résultat sur LRCLIB | 19 266 | 61 920 |
+| 2. Trouvé, sans paroles | Ni paroles, ni marqué instrumental : rien à mesurer | 20 | 61 900 |
+| 3. Paroles vides | Le texte ne contient que des balises, comme `[Chorus]` | 2 | 61 898 |
+| 4. Langue non anglaise | Confiance « anglais » sous 0,5 (les instrumentaux ne passent pas ce test) | 25 940 | **35 958** |
 
-Terminal : `1. Morceaux : … déjà traités, … à traiter`, puis une barre de progression **par lots de 50 morceaux** (environ 1 600 lots). Durée : 30 min à 2 h selon la vitesse du serveur.
+Les 35 958 chansons gardées sont **30 105 chansons chantées en anglais** et **5 853 instrumentaux**.
 
-| # | Appel | Fréquence | Ce qu'il fait |
-|---|---|---|---|
-| 1 | `POST /1/metadata/lookup/` | 1 requête pour 50 morceaux | « titre + artiste principal » → morceau MusicBrainz proposé (MBID) |
-| 2 | `GET /1/metadata/recording/` (`inc=artist tag release`) | 1 requête pour 50 morceaux | Décrit chaque morceau proposé. Le MBID n'est accepté que si le **titre**, l'**artiste** et la **durée (± 5 s)** correspondent : sinon on garderait des versions live ou des remix |
-| 3 | `POST /1/popularity/recording` | 1 requête par lot, pour les seuls morceaux retenus | Nombre d'écoutes et d'auditeurs du morceau |
+**Les choix faits ici**
+- **Instrumental** = marqué instrumental par LRCLIB **et** sans paroles. Si un morceau est marqué instrumental mais a des paroles, les paroles l'emportent.
+- **Pas de longueur minimum** : une chanson très courte reste. Ses métriques sont simplement moins stables.
+- **Langue** : le détecteur `lingua` est construit sur **toutes les langues**, pour ne pas forcer un choix entre quelques-unes. Il donne la confiance, entre 0 et 1, que le texte est en anglais. Le seuil de 0,5 change peu de chose :
 
-Fichiers complétés après chaque lot (`recordings.csv` en dernier : c'est lui qui sert de repère pour la reprise) :
+| Seuil | 0,3 | **0,5** | 0,7 | 0,9 |
+|---|---:|---:|---:|---:|
+| Chansons chantées gardées | 30 176 | **30 105** | 30 039 | 29 944 |
 
-| Fichier | Une ligne = | Colonnes |
-|---|---|---|
-| `recordings.csv` | un morceau du dataset | `track_id` ; `match_status` (`matched`, `uncertain`, `not_found`) et `match_evidence` (critères remplis : `title`, `artist`, `duration`, et `spotify_link` si MusicBrainz donne un lien vers ce morceau Spotify) ; `recording_mbid`, `artist_mbids` et `mb_artist_names` (artistes crédités) ; `first_release_date` ; `total_listen_count`, `total_user_count` (popularité) ; `duration_diff_s` ; pour un morceau refusé, `proposed_recording_name` et `proposed_artist_credit` (pour vérifier le refus à la main) ; `collected_at` |
-| `tags.csv` | un tag | `level` (`recording` = le morceau, `release_group` = son album), `mbid`, `track_id`, `tag`, `count` (nombre de votes), `genre_mbid` (rempli si le tag est un genre MusicBrainz), `collected_at` |
-| `credits.csv` | un rôle sur un morceau retenu | `track_id`, `recording_mbid`, `artist_mbid`, `artist_name`, `type` (`vocal`, `instrument`, `performer`, `conductor`…), `instrument` (guitare, basse…), `collected_at`. Seulement les participants en plus de ceux qui signent le morceau |
+### Fichiers produits
 
-Non gardés : le nom de l'album, les codes ISRC et les liens externes du morceau (Spotify, YouTube…).
-
-### Étape 2 : les noms d'artistes
-
-Terminal : `2. Noms d'artistes : … déjà traités, … à traiter`, puis une barre de progression **par lots de 10 noms** (environ 1 600 lots). Durée : environ 1,5 à 2 h (MusicBrainz n'accepte qu'une requête par seconde).
-
-Chaque nom de la colonne `artists` (environ 30 000) reçoit un identifiant d'artiste (MBID), de deux façons, dans cet ordre :
-
-| # | Appel | Fréquence | Ce qu'il fait |
-|---|---|---|---|
-| — | *(aucun appel)* | — | Le nom figure dans le crédit d'un morceau retenu à l'étape 1 : on prend son MBID (environ 45 % des noms). Ces noms sont écrits tout de suite |
-| 4 | `GET musicbrainz.org/ws/2/artist/?query=artist:"A" OR …` | 1 requête pour 10 noms | Pour les autres noms : recherche du nom exact sur MusicBrainz. Le 1er résultat au nom identique est gardé ; les homonymes (environ 10 % des noms) sont comptés |
-
-| Fichier | Une ligne = | Colonnes |
-|---|---|---|
-| `artist_name_matches.csv` | un nom d'artiste Spotify | `spotify_artist_name`, `artist_mbid`, `match_method` (`recording`, `name_search` ou `not_found`), `match_evidence` (morceau qui le prouve, `unique_name` ou `N_homonyms_first_kept`), `n_tracks_in_dataset`, `collected_at` |
-
-C'est la **clé de jointure** entre le dataset Spotify (noms) et MusicBrainz (MBID).
-
-### Étape 3 : les artistes
-
-Terminal : `3. Artistes : … déjà traités, … à traiter`, puis une barre de progression **par lots de 10 artistes** (environ 2 700 lots). C'est l'étape la plus longue : environ 5 à 13 h.
-
-Les artistes traités sont ceux de l'étape 2 et ceux crédités sur les morceaux retenus (featurings), environ 27 000.
-
-| # | Appel | Fréquence | Ce qu'il fait |
-|---|---|---|---|
-| 5 | `GET /1/metadata/artist/` (`inc=tag`) | 1 requête pour 10 artistes | Fiche de l'artiste, ses tags (souvent ses genres) et ses liens externes |
-| 6 | `POST /1/popularity/artist` | 1 requête pour 10 artistes | Nombre d'écoutes et d'auditeurs de l'artiste |
-| 7 | `GET labs.api.listenbrainz.org/similar-artists/json` | 1 requête par artiste | Jusqu'à 100 artistes « écoutés par les mêmes personnes », avec un score : la base du **graphe des artistes**. Un artiste par requête : avec plusieurs, l'API mélange les résultats |
-| 8 | `GET /1/popularity/top-recordings-for-artist/{mbid}` | 1 requête par artiste | Ses 20 morceaux les plus écoutés : le morceau du dataset est-il un tube de l'artiste ? |
-| — | *(aucun appel)* | — | Collaborations documentées, déduites de l'étape 1 (`artist_mbids` de `recordings.csv`, et `credits.csv`) |
-
-Fichiers complétés après chaque lot de 10 artistes (`artists.csv` en dernier : c'est le repère de la reprise) :
-
-| Fichier | Une ligne = | Colonnes |
-|---|---|---|
-| `tags.csv` (suite) | un tag d'artiste | mêmes colonnes qu'à l'étape 1, avec `level = artist` et `track_id` vide |
-| `artist_external_links.csv` | un lien d'un artiste | `artist_mbid`, `link_type` (wikidata, official homepage, discogs, réseaux sociaux…), `url`, `collected_at` |
-| `artist_relationships.csv` | un couple d'artistes (le graphe) | `artist_source_mbid`, `artist_source_name`, `artist_target_mbid`, `artist_target_name`, `relationship_type`, `similarity_score`, `algorithm`, `source`, `target_in_dataset`, `collected_at`, `recording_mbid`, `track_id` |
-| `artist_top_recordings.csv` | un morceau du top 20 d'un artiste | `artist_mbid`, `rank`, `recording_mbid`, `total_listen_count`, `in_dataset` (est-ce un morceau retenu du dataset ?), `collected_at` |
-| `artists.csv` | un artiste | `artist_mbid`, `name`, `type` (personne, groupe…), `gender`, `area` (pays ou ville), `begin_year`, `end_year`, `total_listen_count`, `total_user_count`, `n_tracks_in_dataset`, `collected_at` |
-
-Dans `artist_relationships.csv`, les sources ne sont jamais mélangées :
-
-| `relationship_type` | `source` | Signification | Score |
-|---|---|---|---|
-| `similar_artist_labs` | `listenbrainz_labs_similar_artists` | Similarité algorithmique (co-écoute des utilisateurs). Ce n'est **ni une collaboration ni une influence** | oui, avec le nom de l'algorithme |
-| `co_credited` | `musicbrainz_artist_credit` | Artistes qui signent ensemble un morceau (ex. « Katy Perry feat. Juicy J ») | non |
-| `vocal`, `instrument`, `performer`… | `musicbrainz_recording_rels` | Un artiste a participé au morceau d'un autre, dans ce rôle | non |
-
-`recording_mbid` et `track_id` ne sont remplis que pour les deux derniers types : ils donnent le morceau qui prouve la collaboration.
-
-### Fin de la collecte
-
-1. **Bilan** dans le terminal : morceaux retenus, incertains et non trouvés ; méthodes d'identification des noms et nombre d'homonymes ; nombre d'artistes ; relations par type ; requêtes en erreur.
-2. **Copie en parquet** de chaque CSV dans le sous-dossier `parquet/` : c'est elle qu'il faut relire pour l'analyse (5 à 10 fois plus petite, plus rapide, types des colonnes gardés). Les CSV restent : ils servent à la reprise.
-3. **Journal** `scraping_log.csv`, complété à chaque lancement (même interrompu) : une ligne par requête, avec `endpoint`, `parameters`, `http_code`, `status` (`ok`, `absent`, `auth_required`, `rate_limited`, `http_error`), `n_values`, `error`, `requested_at`.
-
-Volume : environ 66 000 requêtes, dont 54 000 pour les appels 7 et 8.
-
-### Appels non gardés
-
-| Appel | Pourquoi |
+| Fichier | Contenu |
 |---|---|
-| `GET /1/lb-radio/artist/{mbid}` | 2e liste d'artistes similaires (20 au plus), sans score : fait double emploi avec l'appel 7, pour 1 requête de plus par artiste (environ 2 à 6 h) |
-| `GET /1/stats/artist/{mbid}/listeners` | Des totaux du même type que l'appel 6, pour 1 requête par artiste. Renvoie aussi des pseudos d'utilisateurs (jamais gardés) |
-| `GET /1/popularity/top-release-groups-for-artist/{mbid}` | Top des albums de l'artiste : 1 requête par artiste, apport faible |
-| `GET /1/metadata/release_group/`, `POST /1/popularity/release-group`, `GET /1/stats/release-group/{mbid}/listeners` | Informations sur les albums, peu utiles pour le modèle |
-| `GET /1/metadata/lookup/` | Même chose que l'appel 1, mais un morceau par requête |
-| `GET /1/stats/sitewide/*` (8 endpoints) | Statistiques globales du site, sans lien avec nos morceaux |
-| `GET /1/explore/fresh-releases/` | Nouveautés des derniers jours, sans lien avec nos morceaux |
-| `GET /1/validate-token` | Vérification du jeton au démarrage, inutile : un jeton refusé fait de toute façon échouer l'appel 1 |
+| `data/3_scraped/lrclib/lyrics_selection.csv` | Une ligne par chanson gardée : `track_id`, `is_instrumental`, `language`, `english_confidence`. Les paroles n'y sont pas recopiées |
+| `lyrics_filter_log.csv` / `.png` (ce dossier) | Le tableau des étapes ci-dessus |
+
+### La fonction
+
+`filter_lyrics()` lit le parquet de LRCLIB, applique les filtres 1 à 4 et note chacun avec `log_step()`, la même fonction qu'en partie 2. Pour la langue, elle appelle `compute_language_confidence_in_parallel()`, qui donne la confiance « anglais », et `detect_languages_in_parallel_of()`, qui donne la langue la plus probable, gardée pour information.
 
 ---
 
-### Les fonctions de `p3_scraping/listenbrainz.py`, une par une
+## 3. ListenBrainz : retrouver chaque artiste
 
-```
-scrape_listenbrainz()
- ├─ setup()                         clés, session, dossier de sortie
- ├─ load_tracks()                   table nettoyée
- ├─ étape 1 : scrape_tracks()       par lots de 50 : scrape_track_lot() -> track_rows() -> write_files()
- ├─ retained_recordings()           morceaux retenus, relus dans recordings.csv
- ├─ étape 2 : identify_artists()    artists_from_recordings(), puis search_artists() par 10 noms
- ├─ étape 3 : scrape_artists()      par lots de 10 : scrape_artist_lot() -> artist_rows() -> write_files()
- ├─ print_summary()                 bilan
- ├─ convert_to_parquet()            copies dans parquet/
- └─ (finally) scraping_log.csv      journal des requêtes, même après un arrêt
-```
+Script : `src/p3_scraping/listenbrainz.py`. Il interroge les 35 958 morceaux qui ont des paroles en anglais ou qui sont instrumentaux (la liste de `lyrics_filter.py`) : les autres ne peuvent pas entrer dans le jeu commun.
 
-**Requêtes**
+**Le principe** : un nom d'artiste ne suffit pas, car plusieurs artistes peuvent porter le même. On cherche donc une **chanson** de l'artiste. Si son titre, son artiste **et** sa durée concordent, on est sûr de l'artiste, et on garde son identifiant unique (le MBID, donné par MusicBrainz). Une seule chanson validée suffit pour toutes les chansons de cet artiste.
+
+### Déroulement
+
+| Étape | Appel | Ce qu'il fait |
+|---|---|---|
+| 1. Chansons | `POST /1/metadata/lookup/` (50 chansons par requête) | « Outlier, Bonobo » → la chanson proposée par ListenBrainz |
+| | `GET /1/metadata/recording/` (50 par requête) | Sa fiche : durée, artistes, année, musiciens. Elle sert à vérifier la durée |
+| | `POST /1/popularity/recording` (50 par requête) | Son nombre d'écoutes et d'auditeurs |
+| 2. Fiches | `GET /1/metadata/artist/` (50 artistes par requête) | Type, sexe, pays, années, tags et liens externes |
+| | `POST /1/popularity/artist` (50 par requête) | Ses écoutes et ses auditeurs |
+| 3. Similaires | `GET labs.api.listenbrainz.org/similar-artists/json` (un artiste par requête) | Jusqu'à 100 artistes écoutés par les mêmes personnes, avec un score : la base du graphe de la partie 7 |
+
+### Trois essais par chanson
+
+Une chanson non validée est redemandée autrement, du plus précis au plus large (`ATTEMPTS`) :
+
+| Essai | Artiste envoyé | Titre envoyé |
+|---|---|---|
+| 1 | Clean Bandit | Symphony (feat. Zara Larsson) |
+| 2 | Clean Bandit | Symphony |
+| 3 | Clean Bandit feat. Zara Larsson | Symphony |
+
+### Résultat
+
+| Mesure | Nombre |
+|---|---:|
+| Chansons demandées | 35 958 |
+| Chansons validées (titre, artiste et durée) | 24 740 (69 %) |
+| Artistes identifiés | 6 665 sur 9 129 (73 %) |
+| Chansons dont l'artiste est identifié | 31 644 (88 %) |
+| Artistes avec au moins un artiste similaire | 6 016 |
+| Paires d'artistes similaires | 517 970 |
+| Crédits de musiciens | 43 308 |
+
+### Fichiers produits, dans `data/3_scraped/listenbrainz/`
+
+| Fichier | Une ligne = | Colonnes |
+|---|---|---|
+| `songs.csv` | un morceau demandé (vide s'il n'est pas retrouvé) | `track_id`, `main_artist`, `artist_mbid`, `all_artist_mbids` (tous les artistes d'un duo, séparés par `\|`), `recording_mbid`, `release_year`, `gap_s` (écart de durée), `listens`, `listeners` |
+| `credits.csv` | une personne créditée sur un morceau | `track_id`, `artist_mbid`, `artist_name`, `type`, `instrument` |
+| `artists.csv` | un artiste identifié | `main_artist`, `artist_mbid`, `type`, `gender`, `area`, `begin_year`, `end_year`, `tags` (du plus voté au moins voté), `links` (`site=adresse`), `listens`, `listeners` |
+| `similar_artists.csv` | une paire d'artistes | `artist_mbid`, `similar_mbid`, `similar_name`, `score` |
+
+### Les fonctions, une par une
 
 | Fonction | Rôle | Comment |
 |---|---|---|
-| `setup()` | Préparer la collecte | Lit `api_keys.txt` (`dotenv_values`). S'arrête avec un message qui explique où créer le jeton si `LISTENBRAINZ_TOKEN` manque. Crée la session HTTP avec le `User-Agent` et le dossier de sortie |
-| `call_api(method, url, params, body, auth)` | **Point de passage de toutes les requêtes** | Appelle `send`, retire les données d'utilisateurs (`remove_private`), réduit les tops (`shorten`), note la requête dans le journal, et renvoie `(code HTTP, données JSON, date)` |
-| `send(...)` | Envoyer une requête en respectant les limites | Pause minimale (0,2 s, ou 1,1 s pour MusicBrainz). Jeton ajouté seulement vers `api.listenbrainz.org`. Si `X-RateLimit-Remaining` vaut 0 : attente de la fin de la fenêtre. 429 ou 503 : attente puis nouvel essai (10 fois au plus). Autre erreur serveur ou délai dépassé : 3 nouvelles tentatives après 2, 4 puis 8 s |
-| `reset_in(headers)` | Durée d'attente demandée | `X-RateLimit-Reset-In`, sinon `Retry-After`, sinon 10 s |
-| `read_json(r)` | Lire la réponse | Le JSON, ou `None` si la réponse n'en contient pas (page d'erreur HTML) |
-| `remove_private(data)` | **Protéger les utilisateurs** | Parcourt toute la réponse et retire les clés `listeners`, `user_name`, `user_id`, `musicbrainz_id` |
-| `shorten(url, data)` | Alléger les tops d'artiste | L'API renvoie tout le catalogue de l'artiste : on ne garde que les 20 premiers morceaux, et seulement leur MBID et leurs écoutes |
-| `request_status(status, data)` | Statut lisible pour le journal | `ok`, `absent` (404, 204 ou réponse vide), `auth_required` (401, 403), `rate_limited` (429, 503), `http_error` |
-| `failed(status)` | La requête est-elle à retenter ? | Oui sans réponse, sur 401, 403, 429 ou une erreur serveur. Un 404 n'est pas un échec : l'élément est simplement absent |
-| `fetch_lot(items, fetch)` | Envoyer un lot, en le coupant si besoin | Si l'API refuse le lot (400 ou 413), le coupe en deux et recommence sur chaque moitié, jusqu'à un seul élément. Renvoie la liste des `(éléments, données, date)`, ou `None` si une requête a échoué |
-| `url_of(url, params)` | Adresse complète d'une requête GET | Utilisée par le script `explore_listenbrainz_endpoints.py` |
-
-**Fichiers**
-
-| Fonction | Rôle | Comment |
-|---|---|---|
-| `append(name, rows)` | Ajouter des lignes à un CSV | `to_csv(mode="a")`, avec l'en-tête seulement si le fichier est nouveau. Les colonnes viennent du dictionnaire `COLUMNS`, en haut du script |
-| `write_files(files)` | Écrire les lignes d'un lot | Appelle `append` pour chaque fichier, dans l'ordre : le fichier repère de la reprise est toujours le dernier |
-| `read(name, columns)` | Relire des colonnes d'un fichier de sortie | En texte, avec les cases vides en `""` ; `keep_default_na=False` évite qu'un artiste nommé « NA » ou « Null » devienne une valeur manquante. Tableau vide si le fichier n'existe pas |
-| `number(n)` | Afficher un nombre | Avec une espace comme séparateur de milliers (`81 186`) |
-
-**Étape 1 : les morceaux**
-
-| Fonction | Rôle | Comment |
-|---|---|---|
-| `load_tracks()` | Lire les morceaux | 6 colonnes de la table nettoyée. La constante `N_TRACKS` permet de limiter la collecte aux N premiers morceaux pour un test rapide (`None` = tous) |
-| `normalize(text)` | Rendre deux titres ou deux noms comparables | Minuscules ; accents retirés (`unicodedata`) ; « (…) », « […] » et « - … » retirés ; apostrophes retirées ; autre ponctuation remplacée par une espace |
-| `same_title(a, b)` | Les titres correspondent-ils ? | Égaux une fois normalisés, ou l'un contenu dans l'autre en mots entiers |
-| `check_match(track, meta)` | Vérifier le morceau proposé | Note les critères remplis : `title`, `artist` (un des artistes crédités figure dans `artists`), `duration` (à 5 s près), et en bonus `spotify_link`. Le morceau n'est retenu (`matched`) que si les trois premiers sont remplis ; sinon `uncertain` |
-| `scrape_track_lot(lot)` | Traiter 50 morceaux | 1) `lookup` : une proposition de MBID par morceau, retrouvée grâce au champ `index` de la réponse. 2) `metadata/recording` des morceaux proposés. 3) `check_match`. 4) `popularity/recording` des morceaux retenus. Renvoie `None` si une requête a échoué : le lot sera retenté à la relance |
-| `track_rows(...)` | Construire les lignes du lot | Pour un morceau refusé : son statut et ce que l'API proposait. Pour un morceau retenu : MBID, artistes crédités, date de sortie, popularité, puis ses tags (`tags.csv`) et ses rôles (`credits.csv`) |
-| `scrape_tracks(tracks)` | Étape 1 complète | Saute les `track_id` déjà dans `recordings.csv`, traite le reste par lots de 50, écrit chaque lot réussi. Renvoie le nombre de morceaux en échec |
-
-**Étape 2 : les noms d'artistes**
-
-| Fonction | Rôle | Comment |
-|---|---|---|
-| `same_name(a, b)` | Deux noms désignent-ils le même artiste ? | Égaux une fois normalisés. Pour un nom fait seulement de ponctuation (ex. « !!! »), comparaison simple en minuscules |
-| `retained_recordings()` | Relire les morceaux retenus | Lit `recordings.csv` et reforme, pour chaque morceau retenu, la liste `(MBID, nom)` de ses artistes crédités |
-| `artists_from_recordings(tracks, retained)` | Identifier un nom **sans requête** | Si un nom de la colonne `artists` est identique au nom d'un artiste crédité sur ce morceau retenu, on prend son MBID (`match_method = recording`) |
-| `name_query(name)` | Écrire la recherche d'un nom exact | `artist:"nom"`, avec les guillemets et barres obliques protégés |
-| `search_artists(names)` | Chercher 10 noms en une requête | Une seule recherche MusicBrainz : `artist:"A" OR artist:"B" OR …`, 100 résultats. Pour chaque nom, on garde le 1er résultat au nom identique ; s'il y en a plusieurs, c'est noté `N_homonyms_first_kept` |
-| `identify_artists(tracks, retained)` | Étape 2 complète | Liste les noms distincts de la colonne `artists`, saute ceux déjà traités, écrit d'abord ceux trouvés par un morceau, puis cherche les autres par lots de 10. Ajoute à chaque nom son nombre de morceaux dans le dataset |
-
-**Étape 3 : les artistes**
-
-| Fonction | Rôle | Comment |
-|---|---|---|
-| `credit_relations(retained, dataset)` | Préparer les collaborations | Pour chaque morceau retenu : un lien `co_credited` entre chaque paire d'artistes crédités ensemble, et un lien par rôle de `credits.csv` (vocal, instrument…) vers chaque artiste crédité. Un rôle tenu par un artiste déjà crédité est ignoré (déjà couvert par `co_credited`). Rangé par artiste source |
-| `scrape_artist_lot(lot, info)` | Traiter 10 artistes | 2 requêtes pour tout le lot (`metadata/artist`, `popularity/artist`), puis `artist_rows` pour chacun |
-| `artist_rows(mbid, meta, pop, info)` | Construire les lignes d'un artiste | 2 requêtes de plus : artistes similaires (labs), puis top des morceaux. Y ajoute ses collaborations préparées, ses tags, ses liens et sa fiche. Renvoie `None` si une requête a échoué |
-| `scrape_artists(tracks, retained)` | Étape 3 complète | Liste les artistes (ceux de l'étape 2 et ceux crédités sur les morceaux retenus), compte leurs morceaux dans le dataset, prépare les collaborations, saute ceux déjà dans `artists.csv`, puis traite le reste par lots de 10 |
-
-**Fin**
-
-| Fonction | Rôle | Comment |
-|---|---|---|
-| `print_summary(n)` | Bilan | Relu dans les fichiers : statuts des morceaux, méthodes d'identification des noms, homonymes, nombre d'artistes, relations par type, requêtes en erreur |
-| `convert_to_parquet()` | Copies pour l'analyse | Relit chaque CSV et l'écrit en `.parquet` dans `parquet/`, en affichant le gain de taille |
-| `scrape_listenbrainz()` | Programme principal | Enchaîne les 3 étapes. S'arrête avec un message si l'étape 1 ou 2 a des éléments en échec, car l'étape suivante a besoin qu'elle soit complète. Le bloc `finally` ajoute le journal des requêtes à `scraping_log.csv`, même après une erreur ou un Ctrl+C |
+| `shorten(text)` | Raccourcir un titre | Retire ce qui est entre parenthèses ou crochets, et ce qui suit « - ». « Hello - Remastered » devient « Hello » |
+| `simplify(text)` | Comparer deux noms | `shorten()`, puis minuscules, sans espaces ni ponctuation. « Hello (Live) » et « hello » deviennent identiques |
+| `load_songs()` | Choisir les morceaux à demander | Table nettoyée, limitée aux chansons de `lyrics_selection.csv`. Prépare les colonnes des trois essais |
+| `identify(songs, artist_column, title_column)` | Un essai pour un paquet de chansons | Demande les chansons, puis leurs fiches. Ne complète que celles dont le titre, l'artiste et la durée (à 5 s près) concordent |
+| `find_artists(songs)` | Étape 1 | Par paquets de 50 : les trois essais, les écoutes, puis l'enregistrement dans `songs.csv` et `credits.csv` |
+| `get_artists()` | Étape 2 | Si les chansons d'un même nom mènent à deux artistes, le moins fréquent est renommé avec « (2) », comme « Luciano (2) » : chacun garde sa propre fiche. 8 chansons sont dans ce cas. Demande ensuite la fiche et la popularité de chaque artiste |
+| `get_similar_artists()` | Étape 3 | Un artiste par requête. Sans artiste similaire, une ligne vide est écrite pour ne pas reposer la question |
 
 ---
 
-## Les scripts de test des endpoints
+## 4. Wikipédia : lire la page de chaque artiste
 
-Ils ne servent pas à la collecte : ils décrivent les API, pour justifier le choix des appels gardés. Chacun **réutilise** les fonctions de requête de sa collecte (même session, mêmes en-têtes, même protection des utilisateurs).
+Script : `src/p3_scraping/wikipedia.py`. Il a besoin de `artists.csv` (ListenBrainz).
 
-| Script | Fonction | Rôle et comment |
+### Comment on arrive à la bonne page
+
+| Étape | Exemple |
+|---|---|
+| 1. ListenBrainz a donné l'identifiant de l'artiste | `9a709693-…` |
+| 2. On demande à **Wikidata** qui porte cet identifiant (propriété `P434`), 100 artistes par question | page « Bonobo (musician) » |
+| 3. On construit l'adresse | `https://en.wikipedia.org/wiki/Bonobo_(musician)` |
+| 4. On télécharge la page et on l'enregistre en entier | `html/9a709693-….html.gz` |
+
+On ne cherche jamais une page par le nom de l'artiste : la page « Bonobo » parle d'un singe.
+
+### Ce qu'on lit dans la page, avec BeautifulSoup
+
+| Zone | Balises | Colonnes |
 |---|---|---|
-| `scripts/explore_lrclib_endpoints.py` | `explore_endpoints()` | Appelle une fois chacun des 5 endpoints de lecture de LRCLIB avec l'exemple « Adele - Hello », et écrit `lrclib_endpoints.md` : un tableau (endpoint, code HTTP, utilisé ou non), puis pour chacun son rôle, la requête exacte, le code HTTP et un exemple des champs renvoyés |
-| `scripts/explore_listenbrainz_endpoints.py` | `explore_endpoints()` | Teste les 24 endpoints publics de la liste `ENDPOINTS` (exemple : Adele), d'abord **sans jeton**, puis avec si l'API répond 401 ou 403. Écrit `listenbrainz_endpoints.md` : code sans et avec jeton, jeton requis, utilisé ou non, et un exemple des champs |
-| les deux | `example_fields(data)` | Parcourt une réponse JSON et liste chaque champ avec un exemple de valeur (texte coupé à 70 caractères). Seul le 1er élément d'une liste est décrit. Côté ListenBrainz, les clés d'utilisateurs sont sautées et un dictionnaire indexé par MBID n'est décrit qu'une fois |
+| L'encadré à droite | `table.infobox` : `th` (nom de la rubrique) et `td` (valeur) | `genres`, `origin`, `years_active`, `start_year` (la première année), `labels`, `instruments`, `occupations`, `members`, `past_members` |
+| L'introduction | les `p` placés avant le premier `h2` | `biography` |
+| Les catégories, en bas | `#mw-normal-catlinks li` | `categories` |
+| Le menu des langues | `li.interlanguage-link a` | `languages` |
+
+Le reste de l'article n'est pas gardé dans le tableau. Mais **la page entière est sur le PC** : pour ajouter une information oubliée, il suffit de compléter `read_page()` et de relancer, sans rien retélécharger.
+
+### Résultat
+
+| Mesure | Nombre |
+|---|---:|
+| Identifiants d'artistes demandés | 6 651 |
+| Avec une page en anglais | 4 844 (73 %) |
+| Noms d'artistes qui ont une page et une biographie | 4 855 |
+| Noms d'artistes avec au moins un genre | 4 626 |
+
+Il y a un peu plus de noms que de pages : deux noms de Spotify peuvent mener au même artiste, comme « The Miracles » et « Smokey Robinson & The Miracles ».
+
+### Fichiers produits, dans `data/3_scraped/wikipedia/`
+
+| Fichier | Contenu |
+|---|---|
+| `page_titles.csv` | Pour chaque artiste : son numéro Wikidata et le titre de sa page (vide s'il n'a pas de page en anglais) |
+| `html/` | Les pages entières, compressées, une par artiste (278 Mo). Pas sur GitHub, car trop lourd |
+| `artists_wikipedia.csv` | Une ligne par artiste qui a une page : `main_artist`, `artist_mbid`, `wikidata_id`, `page_title`, `wikipedia_url`, et les colonnes du tableau ci-dessus. Une liste est séparée par `\|` |
+
+### Les fonctions, une par une
+
+| Fonction | Rôle | Comment |
+|---|---|---|
+| `get_titles()` | Étape 1 : trouver les pages | Envoie à Wikidata la question `QUESTION`, écrite en SPARQL. Si deux pages portent le même identifiant (une erreur de Wikidata, comme pour Neil Young), garde celle qui contient le nom de l'artiste |
+| `get_html(mbid, address)` | Étape 2 : obtenir une page | La relit sur le PC si elle y est déjà ; sinon la télécharge, l'enregistre et attend 2 secondes |
+| `read_page(html)` | Étape 3 : lire une page | Retire les notes `[1]`, puis lit les quatre zones ci-dessus |
+| `get_pages()` | Enchaîner les étapes 2 et 3 | Traite chaque artiste, puis écrit `artists_wikipedia.csv` |
+
+---
+
+## Les trois fonctions partagées (`outils/web.py`)
+
+| Fonction | Rôle | Comment |
+|---|---|---|
+| `ask(method, url, token, ...)` | Envoyer une requête | Si le site est occupé (429 ou 5xx) ou si Internet est coupé, attend 10 s, puis 20 s, puis 30 s… jusqu'à 10 essais. Si le site refuse la requête, le script s'arrête avec le message d'erreur |
+| `ask_json(method, url, token, ...)` | Envoyer une requête dont la réponse est en JSON | Appelle `ask()`. ListenBrainz répond parfois « tout va bien » avec une réponse vide : dans ce cas, attend un peu et redemande |
+| `add_rows(path, rows)` | Enregistrer au fur et à mesure | Ajoute des lignes à la fin d'un CSV, et le crée s'il n'existe pas |
+
+---
+
+## Les fichiers d'exemples
+
+| Fichier | Contenu |
+|---|---|
+| `lrclib_endpoints.md` | Les 2 endpoints de LRCLIB utilisés par la collecte, avec un exemple réel de réponse |
+| `listenbrainz_endpoints.md` | Les 6 endpoints de ListenBrainz utilisés par la collecte, avec un exemple réel de réponse |
 
 ---
 
 ## Comment c'est fait concrètement
 
-### Politesse envers les API
+### Politesse envers les sites
 
-- **Une requête à la fois**, avec une pause minimale entre deux requêtes :
-  - LRCLIB : 0,4 s (150 requêtes par minute au plus) ;
-  - ListenBrainz : 0,2 s, en respectant en plus ses en-têtes `X-RateLimit-*`. La limite est de 30 requêtes par 10 s : quand `X-RateLimit-Remaining` vaut 0, le script attend `X-RateLimit-Reset-In` secondes ;
-  - MusicBrainz : 1,1 s (sa règle est d'au plus une requête par seconde).
-- **Réponse 429 (trop de requêtes) ou 503 (serveur occupé)** : on attend le délai indiqué par l'API (`Retry-After`), plus un petit délai aléatoire, puis on réessaie.
-- **Autre erreur serveur (5xx) ou délai dépassé** : 3 nouvelles tentatives, après 2, 4 puis 8 s.
-- Chaque requête porte un `User-Agent` qui nomme le projet et donne une adresse de contact, comme les API le demandent.
-- Le jeton ListenBrainz n'est envoyé qu'à `api.listenbrainz.org`, jamais à MusicBrainz ni à l'API labs.
+- **Une requête à la fois** par script, avec une pause : 0,4 s pour LRCLIB, 2 s entre deux pages Wikipédia. ListenBrainz accepte 30 requêtes par 10 s : au-delà, il répond 429 et le script attend.
+- **Site occupé ou coupure d'Internet** : on attend, puis on redemande, jusqu'à 10 fois.
+- Chaque requête porte un `User-Agent`, le nom sous lequel le script se présente.
+- Le jeton ListenBrainz n'est envoyé qu'à `api.listenbrainz.org`.
 
-### Requêtes par lots (ListenBrainz)
+### Requêtes par lots
 
-Plusieurs endpoints acceptent une liste d'éléments en une seule requête : 50 morceaux (appels 1 à 3), ou 10 noms ou artistes (appels 4 à 6). La limite de l'API compte les requêtes, pas les éléments : un lot de 50 coûte autant qu'un seul morceau. Si l'API refuse un lot (erreur 400 ou 413), la fonction `fetch_lot` le coupe en deux, jusqu'à un seul élément si besoin. Les appels 7 et 8 ne fonctionnent qu'un artiste à la fois.
+ListenBrainz accepte 50 chansons ou 50 artistes dans une seule requête, et Wikidata 100 artistes. Comme la limite compte les requêtes et non les éléments, un lot de 50 coûte autant qu'une seule chanson. Les artistes similaires et les pages Wikipédia se demandent un par un.
 
 ### Vérification des correspondances
 
 Un résultat n'est gardé que s'il correspond vraiment au morceau Spotify :
 - **LRCLIB** : `/api/get` cherche avec le titre, l'artiste principal, l'album et la durée arrondie à la seconde. Pour `/api/search`, la durée doit être à 2 s près.
-- **ListenBrainz** : le titre, l'artiste **et** la durée (à 5 s près) doivent correspondre. Les titres et les noms sont d'abord **normalisés** (fonction `normalize`) : minuscules, accents et apostrophes retirés, « (feat. …) », « [Live] » et « - Remastered … » retirés. Un titre peut aussi être contenu dans l'autre, en mots entiers.
-- **MusicBrainz** (noms d'artistes) : le nom trouvé doit être identique une fois normalisé.
+- **ListenBrainz** : le titre, l'artiste **et** la durée (à 5 s près) doivent concorder. L'écart est gardé dans `gap_s`.
+- **Wikipédia** : la page est trouvée par l'identifiant de l'artiste, jamais par son nom.
 
 ### Reprise après un arrêt
 
 Il suffit de relancer la même commande : ce qui est déjà enregistré est sauté.
-- **LRCLIB** : le fichier parquet est réécrit tous les 10 morceaux et à l'arrêt (Ctrl+C). À la relance, les `track_id` déjà présents sont sautés.
-- **ListenBrainz** : les CSV sont **complétés** (lignes ajoutées à la fin) après chaque lot. Un fichier par étape sert de repère : `recordings.csv`, `artist_name_matches.csv` puis `artists.csv`. Il est écrit en dernier, après les autres fichiers du lot, et ce qui y figure est sauté à la relance. Un lot dont une requête a échoué n'est pas écrit du tout : il sera retenté.
-- Les CSV permettent d'ajouter des lignes à la fin en un instant ; un parquet devrait être réécrit en entier. D'où le choix du CSV pendant la collecte, puis d'une copie en parquet à la fin.
+- **LRCLIB** : le fichier parquet est réécrit tous les 10 morceaux et à l'arrêt (Ctrl+C).
+- **ListenBrainz** : les lignes sont ajoutées à la fin des CSV après chaque lot. Un parquet devrait être réécrit en entier à chaque fois : d'où le choix du CSV.
+- **Wikipédia** : une page déjà enregistrée sur le PC n'est pas retéléchargée.
 
 ### Règles sur les données
 
-- **Aucune donnée sur les utilisateurs** : les clés JSON qui désignent des utilisateurs (`listeners`, `user_name`, `user_id`, `musicbrainz_id`) sont retirées de chaque réponse dès sa réception, avant toute écriture.
+- **Aucune donnée sur les utilisateurs** : on garde seulement des nombres d'écoutes et d'auditeurs.
 - **Une valeur absente reste vide** : rien n'est inventé.
-- **Seules les colonnes utiles** au modèle, au graphe ou à la vérification sont gardées. Le titre, l'artiste et la durée Spotify ne sont pas répétés dans les fichiers ListenBrainz : on les retrouve dans la table nettoyée par `track_id`.
-- **Chaque ligne porte sa date de collecte** (`collected_at` ou `scraped_at`), car les nombres d'écoutes augmentent chaque jour. L'adresse de chaque requête n'est pas répétée sur chaque ligne : elle est dans `scraping_log.csv` (ListenBrainz) et se reconstruit à partir du MBID.
-- Les données collectées sont dans `data/3_scraped/`, partagé sur Git, sauf `artist_relationships.csv` (trop lourd pour GitHub) : la même table est dans `parquet/`.
+- Le titre, l'artiste et la durée Spotify ne sont pas répétés partout : on les retrouve dans la table nettoyée avec `track_id`.
+- Les données sont dans `data/3_scraped/`, partagé sur Git, sauf `wikipedia/html/` (trop lourd).

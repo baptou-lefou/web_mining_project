@@ -1,25 +1,26 @@
-"""Partie 5 : variables tirées des paroles LRCLIB.
+"""Partie 5 : nettoyage des paroles LRCLIB, puis variables tirées de ces paroles.
 
 Lancement : uv run python src/p5_features/lyrics_features.py
 Besoins :
-  - les paroles nettoyées data/4_common_dataset/lyrics_clean.parquet (p4_common_dataset/lyrics_clean.py) ;
+  - les paroles data/3_scraped/lrclib/lyrics_lrclib.parquet (p3_scraping/lrclib.py) ;
   - la table commune data/4_common_dataset/common_dataset.csv (p4_common_dataset/common_dataset.py) :
     seuls ses morceaux reçoivent des métriques, et on y lit la danceability.
 
 Étapes :
-  1. extract_features() : une ligne de métriques par morceau (volume, répétition,
-     style, sentiment, rythme, indicateur) ;
-  2. summarize_features() : corrélation de chaque métrique avec la danceability (tableau et graphique).
+  1. clean_lyrics() : nettoie le texte des morceaux communs, sans changer ce qui est chanté ;
+  2. extract_features() : une ligne de métriques par morceau (volume, répétition,
+     sentiment, rythme, indicateur) ;
+  3. summarize_features() : corrélation de chaque métrique avec la danceability (tableau et graphique).
 
 Tout est calculé morceau par morceau : rien n'est appris sur l'ensemble des
 morceaux, donc aucune fuite vers le test.
 
-Sorties : data/5_features/lyrics_features.csv (track_id + métriques),
+Sorties : data/5_features/lyrics_clean.parquet (paroles nettoyées, lues aussi par la partie 6),
+          data/5_features/lyrics_features.csv (track_id + métriques),
           results/5_features/lyrics/ (corrélations en CSV et en image)
 """
 import re
 import sys
-from collections import Counter
 from pathlib import Path
 
 import pandas as pd
@@ -29,7 +30,6 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))  # dossier src/, pour 
 from outils import config, viz  # noqa: E402
 from outils.display import print_part, print_section, print_table  # noqa: E402
 from outils.files import check_file  # noqa: E402
-from p4_common_dataset.lyrics_clean import clean_text  # noqa: E402
 
 PART_TITLE = "PARTIE 5 : VARIABLES TIRÉES DES PAROLES"
 
@@ -39,14 +39,44 @@ WORD_PATTERN = re.compile(r"\w+(?:'\w+)*")
 
 MATTR_WINDOW = 50   # taille de la fenêtre (en mots) de la diversité lexicale (MATTR)
 
-# Vocalises : syllabes sans vrai sens (les formes les plus fréquentes du corpus), plus
-# « baby », mot de remplissage typique de la pop. Écartés car ambigus : « o », « yo », « nah », « huh »
-VOCABLES = {"oh", "ohh", "ooh", "oooh", "oo", "ah", "ahh", "aah", "yeah", "yea",
-            "la", "na", "da", "doo", "ba", "hey", "uh", "whoa", "woah", "woo",
-            "eh", "ay", "ayy", "aye", "ha", "mm", "mmm", "hmm", "baby"}
-
 # Une ligne des paroles synchronisées : « [mm:ss.xx] texte » (minutes, secondes, texte)
 TIMESTAMP_PATTERN = re.compile(r"^\[(\d+):(\d+(?:\.\d+)?)\](.*)$")
+
+
+# --- Nettoyage du texte ------------------------------------------------------------
+def clean_text(text):
+    """Nettoie les paroles d'un morceau, sans changer ce qui est chanté."""
+    # Balises entre crochets : [Chorus], [Verse 1], [PRINCE CHARMING], [offset:0]...
+    # Elles ne sont pas chantées. Les lignes entre parenthèses (chœurs) sont gardées.
+    text = re.sub(r"\[[^\]]*\]", "", text)
+
+    # Apostrophes typographiques -> apostrophe simple (sinon « you’re » ≠ « you're »)
+    text = text.replace("’", "'").replace("‘", "'")
+
+    # Chaque ligne : espaces multiples ramenés à un seul, espaces en bout de ligne retirés
+    lines = [" ".join(line.split()) for line in text.split("\n")]
+    text = "\n".join(lines)
+
+    # 3 sauts de ligne ou plus -> une seule ligne vide (elle sépare les couplets)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text.strip()
+
+
+def clean_lyrics():
+    """Nettoie les paroles des morceaux communs et les enregistre : les métriques, le TF-IDF,
+    Doc2Vec et BERT partent ainsi tous du même texte."""
+    check_file(config.COMMON_PATH, "p4_common_dataset/common_dataset.py")
+    check_file(config.LRCLIB_LYRICS_PATH, "p3_scraping/lrclib.py")
+    common = pd.read_csv(config.COMMON_PATH, usecols=["track_id", "is_instrumental"])
+    lyrics = pd.read_parquet(config.LRCLIB_LYRICS_PATH,
+                             columns=["track_id", "duration_s", "plainLyrics", "syncedLyrics"])
+    df = common.merge(lyrics, on="track_id", validate="one_to_one")
+    df["lyrics_clean"] = df["plainLyrics"].fillna("").map(clean_text)   # instrumental : texte vide
+
+    config.FEATURES_DIR.mkdir(parents=True, exist_ok=True)
+    df[["track_id", "is_instrumental", "lyrics_clean"]].to_parquet(config.LYRICS_CLEAN_PATH, index=False)
+    print(f"{len(df)} paroles nettoyées -> {config.LYRICS_CLEAN_PATH.relative_to(config.ROOT)}")
+    return df
 
 
 # --- Métriques ----------------------------------------------------------------------
@@ -91,27 +121,6 @@ def repeated_line_ratio(line_list):
     if len(line_list) == 0:
         return float("nan")
     return 1 - len(set(line_list)) / len(line_list)
-
-
-def top_line_share(line_list):
-    """Part de la ligne la plus répétée : ses apparitions / nombre de lignes.
-    Aucune ligne répétée : 0 (sinon la valeur ne dépendrait que de la longueur).
-    Aucune ligne : NaN (non calculable)."""
-    if len(line_list) == 0:
-        return float("nan")
-    top_count = Counter(line_list).most_common(1)[0][1]  # apparitions de la ligne la plus fréquente
-    if top_count < 2:
-        return 0.0
-    return top_count / len(line_list)
-
-
-def share_of_words(word_list, word_set):
-    """Part des mots du morceau qui sont dans word_set.
-    Aucun mot (instrumental) : 0, comme toutes les métriques de style."""
-    if len(word_list) == 0:
-        return 0.0
-    n_found = sum(word in word_set for word in word_list)
-    return n_found / len(word_list)
 
 
 # Sentiment avec VADER : un dictionnaire fixe d'environ 7 500 mots anglais notés de
@@ -180,12 +189,9 @@ def vocal_coverage(times, duration_s):
     return (times[-1] - times[0]) / duration_s
 
 
-def extract_features():
+def extract_features(df):
     """Une ligne par morceau de la table commune : track_id + métriques.
     Chaque valeur ne dépend que des paroles du morceau lui-même."""
-    check_file(config.COMMON_PATH, "p4_common_dataset/common_dataset.py")
-    common = pd.read_csv(config.COMMON_PATH, usecols=["track_id"])
-    df = common.merge(pd.read_parquet(config.LYRICS_CLEAN_PATH), on="track_id")  # seulement les morceaux communs
     features = df[["track_id"]].copy()
     word_lists = df["lyrics_clean"].map(words)  # les mots de chaque morceau (liste vide si instrumental)
     line_lists = df["lyrics_clean"].map(lines)  # les lignes de chaque morceau (liste vide si instrumental)
@@ -207,14 +213,6 @@ def extract_features():
     # proche de 1 = quelques lignes (refrain, accroche) reprises en boucle
     features["repeated_line_ratio"] = line_lists.map(repeated_line_ratio)
 
-    # Part de la ligne la plus répétée : proche de 1 = une seule accroche en boucle,
-    # 0 = aucune ligne chantée deux fois
-    features["top_line_share"] = line_lists.map(top_line_share)
-
-    # --- Style (instrumentaux : 0) ---
-    # Part de vocalises (oh, yeah, la, na, hey, baby... voir VOCABLES)
-    features["share_vocables"] = word_lists.map(lambda word_list: share_of_words(word_list, VOCABLES))
-
     # --- Sentiment (instrumentaux : NaN) ---
     # VADER ligne par ligne, puis moyenne des lignes (voir line_sentiment). Environ 1 min.
     sentiments = df["lyrics_clean"].map(line_sentiment)   # un dictionnaire par morceau
@@ -232,7 +230,7 @@ def extract_features():
                                   for times, duration_s in zip(time_lists, df["duration_s"])]
 
     # --- Indicateur ---
-    # 1 = instrumental (marqué comme tel par LRCLIB, sans paroles), calculé dans lyrics_clean.py
+    # 1 = instrumental (marqué comme tel par LRCLIB, sans paroles), calculé dans p3_scraping/lyrics_filter.py
     features["is_instrumental"] = df["is_instrumental"]
 
     features.to_csv(config.LYRICS_FEATURES_PATH, index=False)
@@ -269,4 +267,4 @@ def summarize_features(features):
 # Appel par le fichier lui-même
 if __name__ == "__main__":
     print_part(PART_TITLE)
-    summarize_features(extract_features())
+    summarize_features(extract_features(clean_lyrics()))

@@ -3,13 +3,14 @@
 Lancement : uv run python src/p4_common_dataset/common_dataset.py
 Besoins :
   - la table nettoyée data/2_clean/clean_dataset_spotify.csv (p2_clean/clean.py) ;
-  - les paroles nettoyées data/4_common_dataset/lyrics_clean.parquet (p4_common_dataset/lyrics_clean.py) ;
+  - la liste des chansons aux paroles utilisables, data/3_scraped/lrclib/lyrics_selection.csv
+    (p3_scraping/lyrics_filter.py) ;
   - les artistes Wikipédia et ListenBrainz, dans data/3_scraped/ (p3_scraping/).
 
 On ne garde que les morceaux présents dans TOUTES les sources :
   - paroles : le morceau a des paroles anglaises, ou il est instrumental ;
-  - Wikipédia : la page de l'artiste principal a été trouvée ;
-  - ListenBrainz : l'artiste principal a été identifié.
+  - ListenBrainz : l'artiste principal a été identifié, grâce à au moins une de ses chansons ;
+  - Wikipédia : cet artiste a une page en anglais, avec une biographie.
 Ainsi, toutes les expériences sont comparées sur exactement les mêmes morceaux.
 
 « Présent partout » ne veut pas dire « aucune case vide » : un groupe n'a pas de genre
@@ -44,54 +45,54 @@ PART_TITLE = "PARTIE 4 : JEU DE DONNÉES COMMUN"
 WIKIPEDIA_COLUMNS = {
     "genres": "wiki_genres", "origin": "wiki_origin", "start_year": "wiki_start_year",
     "instruments": "wiki_instruments", "labels": "wiki_labels", "occupations": "wiki_occupations",
+    "categories": "wiki_categories", "languages": "wiki_languages",
 }
 LB_ARTIST_COLUMNS = {
-    "type": "lb_type", "gender": "lb_gender", "area": "lb_area", "begin_year": "lb_begin_year",
-    "total_listen_count": "lb_artist_listens", "total_user_count": "lb_artist_listeners",
+    "type": "lb_type", "gender": "lb_gender", "area": "lb_area", "begin_year": "lb_begin_year", "tags": "lb_tags",
+    "listens": "lb_artist_listens", "listeners": "lb_artist_listeners",
 }
 # Informations sur le morceau lui-même : vides si ListenBrainz n'a pas retrouvé ce morceau précis
-LB_TRACK_COLUMNS = {"first_release_date": "lb_release_date", "total_listen_count": "lb_track_listens"}
+LB_TRACK_COLUMNS = {"release_year": "lb_release_year", "listens": "lb_track_listens"}
 
 
 # --- Lecture des sources -----------------------------------------------------------
 def load_sources():
-    """Lit les tables de chaque source. Renvoie (tracks, lyrics, wikipedia, lb_artists, lb_tracks)."""
-    listenbrainz = config.LISTENBRAINZ_DIR / "parquet"
+    """Lit les tables de chaque source. Renvoie (tracks, lyrics, lb_artists, lb_tracks, wikipedia)."""
     check_file(config.CLEAN_PATH, "p2_clean/clean.py")
-    check_file(config.LYRICS_CLEAN_PATH, "p4_common_dataset/lyrics_clean.py")
+    check_file(config.LYRICS_SELECTION_PATH, "p3_scraping/lyrics_filter.py")
+    check_file(config.LISTENBRAINZ_DIR / "artists.csv", "p3_scraping/listenbrainz.py")
     check_file(config.WIKIPEDIA_ARTISTS_PATH, "p3_scraping/wikipedia.py")
-    check_file(listenbrainz / "artists.parquet", "p3_scraping/listenbrainz.py")
 
     tracks = pd.read_csv(config.CLEAN_PATH)
-    lyrics = pd.read_parquet(config.LYRICS_CLEAN_PATH, columns=["track_id", "is_instrumental"])
+    # Reprend les noms de ListenBrainz, qui distinguent les artistes du même nom
+    names = pd.read_csv(config.LISTENBRAINZ_DIR / "songs.csv").set_index("track_id")["main_artist"]
+    tracks["main_artist"] = tracks["track_id"].map(names).fillna(tracks["main_artist"])
+    lyrics = pd.read_csv(config.LYRICS_SELECTION_PATH, usecols=["track_id", "is_instrumental"])
 
-    # Wikipédia : seulement les artistes dont la page a été trouvée
-    wikipedia = pd.read_csv(config.WIKIPEDIA_ARTISTS_PATH)
-    wikipedia = wikipedia[wikipedia["status"] == "matched"]
-    wikipedia = wikipedia[["main_artist", *WIKIPEDIA_COLUMNS]].rename(columns=WIKIPEDIA_COLUMNS)
-
-    # ListenBrainz : nom Spotify -> identifiant MusicBrainz (MBID) -> informations sur l'artiste
-    names = pd.read_parquet(listenbrainz / "artist_name_matches.parquet").dropna(subset=["artist_mbid"])
-    names = names[["spotify_artist_name", "artist_mbid"]].rename(columns={"spotify_artist_name": "main_artist"})
-    artists = pd.read_parquet(listenbrainz / "artists.parquet")
-    artists = artists[["artist_mbid", *LB_ARTIST_COLUMNS]].rename(columns=LB_ARTIST_COLUMNS)
-    lb_artists = names.merge(artists, on="artist_mbid", validate="many_to_one")
-
-    lb_tracks = pd.read_parquet(listenbrainz / "recordings.parquet", columns=["track_id", *LB_TRACK_COLUMNS])
+    # ListenBrainz : une ligne par artiste identifié, et une ligne par morceau
+    lb_artists = pd.read_csv(config.LISTENBRAINZ_DIR / "artists.csv")
+    lb_artists = lb_artists[["main_artist", "artist_mbid", *LB_ARTIST_COLUMNS]].rename(columns=LB_ARTIST_COLUMNS)
+    lb_tracks = pd.read_csv(config.LISTENBRAINZ_DIR / "songs.csv", usecols=["track_id", *LB_TRACK_COLUMNS])
     lb_tracks = lb_tracks.rename(columns=LB_TRACK_COLUMNS)
-    return tracks, lyrics, wikipedia, lb_artists, lb_tracks
+
+    # Wikipédia : une ligne par artiste qui a une page. Sans biographie, il n'y aurait pas de texte pour BERT
+    wikipedia = pd.read_csv(config.WIKIPEDIA_ARTISTS_PATH).dropna(subset=["biography"])
+    # « de|es|fr » devient 3 : le nombre d'autres langues de la page, une mesure de notoriété
+    wikipedia["languages"] = wikipedia["languages"].str.split("|").str.len().fillna(0).astype(int)
+    wikipedia = wikipedia[["main_artist", *WIKIPEDIA_COLUMNS]].rename(columns=WIKIPEDIA_COLUMNS)
+    return tracks, lyrics, lb_artists, lb_tracks, wikipedia
 
 
 # --- Morceaux communs --------------------------------------------------------------
-def keep_common_tracks(tracks, lyrics, wikipedia, lb_artists, lb_tracks, log):
+def keep_common_tracks(tracks, lyrics, lb_artists, lb_tracks, wikipedia, log):
     """Garde les morceaux présents partout, puis joint les colonnes de chaque source."""
     df = log_step(log, "0. Table nettoyée", tracks, tracks, "point de départ (partie 2)")
     df = log_step(log, "1. Paroles", df, df[df["track_id"].isin(lyrics["track_id"])],
                   "paroles anglaises, ou morceau instrumental")
-    df = log_step(log, "2. Wikipédia", df, df[df["main_artist"].isin(wikipedia["main_artist"])],
-                  "page de l'artiste principal trouvée")
-    df = log_step(log, "3. ListenBrainz", df, df[df["main_artist"].isin(lb_artists["main_artist"])],
+    df = log_step(log, "2. ListenBrainz", df, df[df["main_artist"].isin(lb_artists["main_artist"])],
                   "artiste principal identifié")
+    df = log_step(log, "3. Wikipédia", df, df[df["main_artist"].isin(wikipedia["main_artist"])],
+                  "page de l'artiste principal trouvée")
 
     # validate : erreur si une clé est en double dans une source (la jointure ajouterait des lignes)
     n_tracks = len(df)

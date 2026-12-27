@@ -44,13 +44,13 @@ PART_TITLE = "PARTIE 6 : TF-IDF DES PAROLES"
 WORD = r"\S+"   # un mot = tout ce qui est entre deux espaces (les lemmes sont déjà prêts)
 
 # Pourquoi 1 000 mots (config.TFIDF_MAX_FEATURES) ?
-# 9 159 mots passent les seuils min_df et max_df. On garde les 1 000 plus fréquents du train :
-#   - ils couvrent déjà 83 % du texte (tableau max_features_choice) : les 8 000 autres mots,
+# 9 877 mots passent les seuils min_df et max_df. On garde les 1 000 plus fréquents du train :
+#   - ils couvrent déjà 83 % du texte (tableau max_features_choice) : les 8 900 autres mots,
 #     tous plus rares, ne représentent que 17 % des occurrences ;
 #   - au-delà, on gagne peu : passer de 1 000 à 2 000 mots double la taille des vecteurs pour
 #     couvrir 8 points de plus, alors que passer de 500 à 1 000 en apportait plus de 10 ;
-#   - chaque mot gardé apparaît au moins 275 fois dans le train : assez pour que le modèle
-#     apprenne quelque chose de fiable. Avec 5 000 mots, on descendrait à 21 fois ;
+#   - chaque mot gardé apparaît au moins 305 fois dans le train : assez pour que le modèle
+#     apprenne quelque chose de fiable. Avec 5 000 mots, on descendrait à 24 fois ;
 #   - XGBoost reste rapide : son temps de calcul augmente avec le nombre de colonnes.
 # C'est un compromis entre information et taille, pas un optimum exact : 1 500 se défendrait aussi.
 # Ce choix ne regarde pas la danceability. p8_experiments/baseline_vs_texts.py part de ces 1 000 mots, et

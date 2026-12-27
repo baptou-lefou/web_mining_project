@@ -3,7 +3,7 @@
 Lancement :
   uv run python src/main.py                          toutes les étapes, sauf les collectes
   uv run python src/main.py clean                    une seule étape (noms ci-dessous)
-  uv run python src/main.py wikipedia --limit 100    les options sont transmises au script
+  uv run python src/main.py wikipedia                une collecte sur le web (plusieurs heures)
 
 Chaque étape se lance aussi seule : uv run python src/p2_clean/clean.py
 """
@@ -17,7 +17,7 @@ SRC = Path(__file__).resolve().parent
 STEPS = {
     "explore": "p1_load_explore/explore.py",
     "clean": "p2_clean/clean.py",
-    "lyrics_clean": "p4_common_dataset/lyrics_clean.py",
+    "lyrics_filter": "p3_scraping/lyrics_filter.py",
     "common_dataset": "p4_common_dataset/common_dataset.py",
     "lyrics_features": "p5_features/lyrics_features.py",
     "lyrics_preprocessing": "p6_text_mining/lyrics_preprocessing.py",

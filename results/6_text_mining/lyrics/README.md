@@ -6,11 +6,11 @@
 
 | Script | Rôle | Entrée | Sortie, par morceau | Cours | Durée |
 |---|---|---|---|---|---|
-| 1. `lyrics_preprocessing.py` | Préparer le texte | Les paroles brutes (`lyrics_clean.parquet`, partie 4) | `lyrics_lemmas.parquet` : une suite de mots propres | Exercice 6 | 1 min 30 |
+| 1. `lyrics_preprocessing.py` | Préparer le texte | Les paroles nettoyées (`lyrics_clean.parquet`, partie 5) | `lyrics_lemmas.parquet` : une suite de mots propres | Exercice 6 | 1 min 30 |
 | 2. `lyrics_tfidf.py` | Compter les mots importants | Les mots propres | `lyrics_tfidf.parquet` : 1 000 nombres, un par mot | Exercice 7 | 15 s |
 | 3. `lyrics_doc2vec.py` | Apprendre un résumé chiffré du texte | Les mots propres | `lyrics_doc2vec.parquet` : 100 nombres | Exercice 8a | 2 min |
-| 4. `bert_vectors.py` | Résumer le sens des phrases | Les paroles brutes (et les [biographies](../biographies/README.md)) | `lyrics_bert.parquet` : 256 nombres | Exercice 8b | 7 min avec une carte graphique, et moins de 2 min pour les biographies |
-| 5. `lyrics_bert_finetuned.py` | Entraîner BERT à prédire la danceability | Les paroles brutes et la danceability | `lyrics_bert_finetuned.parquet` : 1 nombre | Notebook `3_fine_tuning`, plus le cross-fitting | 2 h avec une carte graphique (obligatoire) |
+| 4. `bert_vectors.py` | Résumer le sens des phrases | Les paroles nettoyées (et les [biographies](../biographies/README.md)) | `lyrics_bert.parquet` : 256 nombres | Exercice 8b | 10 min avec une carte graphique, biographies comprises |
+| 5. `lyrics_bert_finetuned.py` | Entraîner BERT à prédire la danceability | Les paroles nettoyées et la danceability | `lyrics_bert_finetuned.parquet` : 1 nombre | Notebook `3_fine_tuning`, plus le cross-fitting | 2 h avec une carte graphique (obligatoire) |
 
 Chaque script se lance avec `uv run python src/p6_text_mining/<script>`, et les sorties vont dans `data/6_text_mining/`.
 
@@ -21,7 +21,7 @@ Chaque script se lance avec `uv run python src/p6_text_mining/<script>`, et les 
 - BERT donne 256 nombres, calculés à partir de la phrase entière ;
 - le BERT fine-tuné lit la même phrase et donne un seul nombre : la danceability qu'il devine.
 
-Le prétraitement est séparé parce qu'il sert au TF-IDF et à Doc2Vec : on peut les recalculer sans tout renettoyer. Les cinq scripts portent sur les 23 690 morceaux du jeu commun : 20 732 chantés et 2 958 instrumentaux, sans texte.
+Le prétraitement est séparé parce qu'il sert au TF-IDF et à Doc2Vec : on peut les recalculer sans tout renettoyer. Les cinq scripts portent sur les 26 319 morceaux du jeu commun : 23 427 chantés et 2 892 instrumentaux, sans texte.
 
 ### Quels fichiers peut-on relire dans une validation croisée ?
 
@@ -43,22 +43,21 @@ Le prétraitement est séparé parce qu'il sert au TF-IDF et à Doc2Vec : on peu
 
 | Étape | Fonction | Ce qu'elle fait | Mots différents (train) |
 |---|---|---|---:|
-| – | – | Texte brut, coupé aux espaces | 112 979 |
+| – | – | Texte brut, coupé aux espaces | 122 412 |
 | 1 | `describe_corpus` | Décrit le corpus : taille, provenance, doublons, qualité. Ne change rien | – |
-| 2a | `normalize_text` | Minuscules, contractions développées (« can't » → « can not »), ponctuation, chiffres et alphabets non latins retirés | 44 622 |
-| 2b | `nltk.word_tokenize` | Coupe le texte en mots (fonction de la bibliothèque nltk) | 44 618 |
-| 2c | `remove_stopwords` | Retire les mots vides (the, you, and…) et les lettres seules | 44 455 |
-| 2d | `lemmatize_documents` | Ramène chaque mot à sa forme de base (« dancing » → « dance ») avec WordNet | 34 808 |
-| 2e | `justify_frequency` | Choisit les seuils de fréquence, réutilisés par le script 2 (et le minimum de 5 par le script 3) | 9 159 |
+| 2a | `normalize_text` | Minuscules, contractions développées (« can't » → « can not »), ponctuation, chiffres et alphabets non latins retirés | 47 037 |
+| 2b | `nltk.word_tokenize` | Coupe le texte en mots (fonction de la bibliothèque nltk) | 47 033 |
+| 2c | `remove_stopwords` | Retire les mots vides (the, you, and…) et les lettres seules | 46 870 |
+| 2d | `lemmatize_documents` | Ramène chaque mot à sa forme de base (« dancing » → « dance ») avec WordNet | 36 463 |
+| 2e | `justify_frequency` | Choisit les seuils de fréquence, réutilisés par le script 2 (et le minimum de 5 par le script 3) | 9 877 |
 | – | `save_lemmas` | Enregistre les mots de l'étape 2d. Pas ceux de 2e : le filtre doit pouvoir être refait dans chaque pli d'une validation croisée | – |
 
-**Les choix** : trois fonctions, `justify_vocalises`, `justify_lemmatization` et `justify_frequency`, produisent les tableaux qui montrent d'où ils viennent. Elles ne changent pas les mots enregistrés.
+**Les choix** : la fonction `justify_frequency` produit les tableaux qui montrent d'où viennent les deux seuils. Elle ne change pas les mots enregistrés.
 
 | Choix | Pourquoi | Tableau |
 |---|---|---|
-| Garder les vocalises (oh, yeah, baby) | Elles distinguent les morceaux dansants : danceability de 0,604 avec « yeah », 0,521 sans | `stopwords_vocalises` |
-| WordNet plutôt que Porter | Les mots restent lisibles (« baby » et non « babi ») et « general » n'est pas confondu avec « generous » | `lemmatization_comparison` |
-| `min_df = 5` | Retire 74 % des mots, trop rares, mais seulement 3,3 % du texte | `min_df_choice` |
+| WordNet plutôt que Porter | Les mots restent lisibles (« baby » et non « babi ») | – |
+| `min_df = 5` | Retire 73 % des mots, trop rares, mais seulement 3,1 % du texte | `min_df_choice` |
 | `max_df = 0,5` | Ne retire que « go » et « know ». À 0,3, on perdrait « love » et « oh » | `max_df_choice` |
 
 ---
@@ -76,7 +75,7 @@ Le prétraitement est séparé parce qu'il sert au TF-IDF et à Doc2Vec : on peu
 
 **Pas de fuite vers le test** : les mots et leurs IDF sont appris sur le train seulement. Dans une validation croisée, l'expérience `baseline_vs_texts.py` rappelle `learn_tfidf` sur la partie entraînement de chaque pli.
 
-**Lignes à zéro** : 2 964 morceaux, soit les 2 958 instrumentaux et 6 morceaux chantés qui n'ont aucun des 1 000 mots.
+**Lignes à zéro** : 2 898 morceaux, soit les 2 892 instrumentaux et 6 morceaux chantés qui n'ont aucun des 1 000 mots.
 
 ### La formule du cours et celle de scikit-learn
 
@@ -98,9 +97,9 @@ Avec N = nombre de chansons, et n = nombre de chansons qui contiennent le mot :
 
 ### Sur quels textes le TF-IDF apprend-il ?
 
-Sur les **16 598 morceaux chantés du train** : les 18 952 morceaux du train, moins les 2 354 instrumentaux, qui n'ont pas de paroles. Il calcule ensuite le vecteur des 23 690 morceaux, test et instrumentaux compris.
+Sur les **18 678 morceaux chantés du train** : les 21 055 morceaux du train, moins les 2 377 instrumentaux, qui n'ont pas de paroles. Il calcule ensuite le vecteur des 26 319 morceaux, test et instrumentaux compris.
 
-**Et les remix et les lives ?** On les garde. Leurs paroles sont les mêmes que l'original, mais pas leur musique, donc pas forcément leur danceability. Un même texte peut donc compter plusieurs fois dans l'apprentissage, mais c'est rare : 346 copies sur les 20 732 morceaux chantés (`corpus_summary`).
+**Et les remix et les lives ?** On les garde. Leurs paroles sont les mêmes que l'original, mais pas leur musique, donc pas forcément leur danceability. Un même texte peut donc compter plusieurs fois dans l'apprentissage, mais c'est rare : 387 copies sur les 23 427 morceaux chantés (`corpus_summary`).
 
 ### Pourquoi apprendre sur le train seulement ?
 
@@ -126,15 +125,15 @@ On classe les mots du plus fréquent au plus rare, et on regarde ce qu'on garde 
 
 | Mots gardés | Part du texte couverte | Occurrences du mot le plus rare gardé |
 |---:|---:|---:|
-| 300 | 63,3 % | 1 316 |
-| 500 | 72,8 % | 706 |
-| **1 000** | **83,3 %** | **275** |
-| 2 000 | 91,1 % | 95 |
-| 9 159 (tous) | 100 % | 5 |
+| 300 | 62,7 % | 1 441 |
+| 500 | 72,1 % | 793 |
+| **1 000** | **82,7 %** | **305** |
+| 2 000 | 90,7 % | 110 |
+| 9 877 (tous) | 100 % | 5 |
 
 ![Part du texte couverte selon le nombre de mots gardés](tfidf_coverage.png)
 
-**Comment lire la ligne 1 000** : en gardant les 1 000 mots les plus fréquents, on garde 83,3 % du texte du train qui reste après le prétraitement (sans les mots vides ni les mots trop rares ou trop répandus, et en comptant les répétitions). Le moins fréquent de ces 1 000 mots y apparaît encore 275 fois.
+**Comment lire la ligne 1 000** : en gardant les 1 000 mots les plus fréquents, on garde 82,7 % du texte du train qui reste après le prétraitement (sans les mots vides ni les mots trop rares ou trop répandus, et en comptant les répétitions). Le moins fréquent de ces 1 000 mots y apparaît encore 305 fois.
 
 Les 1 000 mots les plus fréquents couvrent l'essentiel du texte, et chacun est assez fréquent pour que le modèle apprenne dessus. En garder 2 000 doublerait la taille des vecteurs pour couvrir 8 points de plus. C'est un compromis, pas un optimum exact.
 
@@ -165,7 +164,7 @@ Les deux versions sont donc comparées dans la [partie 8](../../8_experiments/RE
 
 | Fonction | Rôle |
 |---|---|
-| `learn_doc2vec` | Apprend le modèle, sur les 16 598 morceaux chantés du train. Donne 100 nombres, ou la taille qu'on lui demande |
+| `learn_doc2vec` | Apprend le modèle, sur les 18 678 morceaux chantés du train. Donne 100 nombres, ou la taille qu'on lui demande |
 | `compute_vectors` | Calcule le vecteur de chaque texte avec le modèle appris, qui ne change plus |
 | `save_vectors` | Enregistre les vecteurs de tous les morceaux |
 | `fixed_hash` | Rend le résultat reproductible (voir plus bas) |
@@ -193,9 +192,9 @@ Attention au nom : PV-D**BOW** ressemble à C**BOW**, mais il correspond à Skip
 
 ### Pourquoi ces réglages ?
 
-- **100 dimensions** : c'est la valeur par défaut de gensim, donc un point de départ. La [partie 8](../../8_experiments/README.md#quelle-version-de-chaque-texte-garder-) essaie ensuite des vecteurs de plus en plus courts, et garde 12 nombres.
-- **20 lectures des textes** : le train compte 16 598 textes, ce qui est peu pour un réseau de neurones. Le modèle doit donc les relire plusieurs fois.
-- **Mots vus au moins 5 fois** : même seuil que le TF-IDF. Le modèle connaît ainsi 12 418 mots.
+- **100 dimensions** : c'est la valeur par défaut de gensim, donc un point de départ. La [partie 8](../../8_experiments/README.md#quelle-version-de-chaque-texte-garder-) essaie ensuite des vecteurs de plus en plus courts, et garde 6 nombres.
+- **20 lectures des textes** : le train compte 18 678 textes, ce qui est peu pour un réseau de neurones. Le modèle doit donc les relire plusieurs fois.
+- **Mots vus au moins 5 fois** : même seuil que le TF-IDF. Le modèle connaît ainsi 13 197 mots.
 
 Le nombre de dimensions est testé dans la partie 8. Les deux autres réglages sont des choix raisonnés : le code ne les compare pas à d'autres valeurs.
 
@@ -209,12 +208,12 @@ Le nombre de dimensions est testé dans la partie 8. Les deux autres réglages s
 
 | Fonction | Rôle |
 |---|---|
-| `load_lyrics` | Lit les paroles brutes de chaque morceau |
+| `load_lyrics` | Lit les paroles nettoyées de chaque morceau (partie 5) |
 | `load_biographies` | Lit la biographie de chaque artiste ([README des biographies](../biographies/README.md)) |
 | `justify_model` | Produit le tableau qui justifie le choix du modèle |
 | `save_vectors` | Calcule le vecteur de chaque texte avec le modèle, puis les enregistre. Elle sert deux fois : pour les paroles, puis pour les biographies |
 
-**Il lit le texte brut, pas les lemmes** : il a besoin des mots vides, de l'ordre des mots et de la ponctuation. Avec les lemmes, « I do not love you » deviendrait « love ».
+**Il lit les phrases, pas les lemmes** : il a besoin des mots vides, de l'ordre des mots et de la ponctuation. Avec les lemmes, « I do not love you » deviendrait « love ».
 
 **Pas de fuite vers le test** : le modèle est déjà entraîné, et on ne le modifie pas. Il n'apprend rien sur nos morceaux. Contrairement au TF-IDF et à Doc2Vec, il n'y a donc rien à réapprendre dans chaque pli d'une validation croisée.
 
@@ -230,10 +229,10 @@ Un modèle BERT ne lit qu'un nombre limité de **tokens** et ignore la suite. Un
 
 | Modèle | Tokens lus au maximum | Chansons coupées | Texte ignoré |
 |---|---:|---:|---:|
-| `all-MiniLM-L6-v2` (exercice 8b) | 256 | 64,1 % | 35,3 % |
+| `all-MiniLM-L6-v2` (exercice 8b) | 256 | 63,2 % | 34,8 % |
 | **`modernbert-embed-base`** (retenu) | **8 192** | **1 seule** | **0,0 %** |
 
-- **Avec le modèle du cours**, 64 % des chansons seraient coupées, et plus d'un tiers des paroles serait perdu.
+- **Avec le modèle du cours**, 63 % des chansons seraient coupées, et plus d'un tiers des paroles serait perdu.
 - **ModernBERT lit la chanson en entier et en une seule fois** : le refrain et les couplets sont compris ensemble. Une seule chanson, très longue, dépasse sa limite.
 - **En échange, il est plus gros** : 22 couches au lieu de 6. Une carte graphique est donc conseillée. Le script l'utilise tout seul s'il en trouve une.
 
@@ -245,8 +244,8 @@ Le modèle décrit chaque chanson avec 768 nombres. On ne garde que les **256 pr
 
 1. **Le modèle est prévu pour.** Il a été entraîné avec la méthode *Matryoshka*, du nom des poupées russes : l'essentiel de l'information est placé dans les premiers nombres, et les suivants ajoutent des détails. 256 est la taille réduite choisie par ses auteurs, pas une valeur prise au hasard. Avec un modèle ordinaire, couper le vecteur ferait perdre de l'information sans contrôle.
 2. **On perd peu.** Dans les [tests de ses auteurs](https://huggingface.co/nomic-ai/modernbert-embed-base), le score moyen passe de 62,6 avec 768 dimensions à 61,2 avec 256.
-3. **Moins de colonnes, moins de surapprentissage.** Le train compte 18 952 morceaux. Avec 768 colonnes, cela fait 25 morceaux par colonne, contre 74 avec 256. Le modèle a donc moins d'occasions de retenir des détails propres au train, et il s'entraîne plus vite.
-4. **C'est cohérent avec Doc2Vec.** Dans nos expériences (partie 8), Doc2Vec fait mieux avec 12 nombres que le TF-IDF avec 1 000 colonnes : un vecteur court peut suffire. Avec 256 dimensions, BERT est aussi plus proche de la taille de Doc2Vec, ce qui rend leur comparaison plus juste.
+3. **Moins de colonnes, moins de surapprentissage.** Le train compte 21 055 morceaux. Avec 768 colonnes, cela fait 27 morceaux par colonne, contre 82 avec 256. Le modèle a donc moins d'occasions de retenir des détails propres au train, et il s'entraîne plus vite.
+4. **C'est cohérent avec Doc2Vec.** Dans nos expériences (partie 8), Doc2Vec fait mieux avec 6 nombres que le TF-IDF avec 1 000 colonnes : un vecteur court peut suffire. Avec 256 dimensions, BERT est aussi plus proche de la taille de Doc2Vec, ce qui rend leur comparaison plus juste.
 5. **Aucune fuite possible.** On garde simplement les premiers nombres : rien n'est appris sur nos données. Une PCA réduit aussi la taille, mais elle apprend sur les chansons : il faut la refaire dans chaque pli. C'est ce que fait l'expérience `baseline_vs_texts.py` de la [partie 8](../../8_experiments/README.md), pour voir si réduire encore ces 256 nombres aide.
 6. **Un fichier trois fois plus petit**, donc plus facile à partager sur GitHub.
 
@@ -288,7 +287,7 @@ C'est un choix raisonné : le code ne compare pas 256 et 768 dimensions. Réduir
 
 #### Le problème, avec un seul BERT
 
-XGBoost a besoin du score de toutes les chansons, y compris celles du train, puisque c'est sur elles qu'il apprend. Or un BERT entraîné sur tout le train connaît déjà la danceability de ces chansons : il les devine trop bien. Nos courbes le montrent. Au troisième passage, BERT se trompe en moyenne de 0,118 sur les chansons qu'il apprend, contre 0,136 sur celles mises de côté.
+XGBoost a besoin du score de toutes les chansons, y compris celles du train, puisque c'est sur elles qu'il apprend. Or un BERT entraîné sur tout le train connaît déjà la danceability de ces chansons : il les devine trop bien. Nos courbes le montrent. Au troisième passage, BERT se trompe en moyenne de 0,118 sur les chansons qu'il apprend, contre 0,132 sur celles mises de côté.
 
 Cela crée deux problèmes :
 - **XGBoost ferait trop confiance à BERT.** Il apprendrait avec un BERT qui se trompe peu, alors que BERT se trompe plus sur des chansons nouvelles ;
@@ -305,7 +304,7 @@ C'est comme un élève qui révise avec les corrigés : sa note sur ces exercice
 3. **BERT 6** s'entraîne sur tout le train, puis devine le test.
 4. On met ces prédictions bout à bout : c'est la dernière ligne du schéma. Chaque chanson a donc **un seul score**, donné par un seul BERT. On ne fait pas de moyenne, et on ne choisit pas « le meilleur » BERT.
 
-**Un exemple** : « Rolling in the Deep », d'Adele, est dans le pli 4. Son score vient donc du BERT 4, qui n'a lu aucune chanson d'Adele. Il devine 0,56, et la vraie danceability est de 0,73.
+**Un exemple** : « Rolling in the Deep », d'Adele, est dans le pli 3. Son score vient donc du BERT 3, qui n'a lu aucune chanson d'Adele. Il devine 0,57, et la vraie danceability est de 0,73.
 
 #### Ce que ça change
 
@@ -317,7 +316,7 @@ C'est comme un élève qui révise avec les corrigés : sa note sur ces exercice
 | Validation croisée | Trop optimiste | Honnête : on peut comparer ce texte aux autres |
 | Prix à payer | 1 entraînement | 6 entraînements, environ 2 heures |
 
-**Est-ce que ça marche ?** Oui : BERT se trompe autant sur le train (0,1334 en moyenne sur les cinq plis) que sur le test (0,1329). XGBoost apprend donc avec des scores aussi fiables que ceux qu'il recevra sur le test.
+**Est-ce que ça marche ?** Oui : BERT se trompe presque autant sur le train (0,1329 en moyenne sur les cinq plis) que sur le test (0,1349). XGBoost apprend donc avec des scores à peu près aussi fiables que ceux qu'il recevra sur le test.
 
 **Et dans le cours ?** Le notebook `3_fine_tuning` entraîne BERT une seule fois sur le train, puis mesure le résultat sur le test. C'est honnête aussi, car le test reste nouveau. Mais on n'a alors pas de validation croisée fiable, et on en a besoin ici : elle sert à comparer les textes entre eux sans regarder le test.
 
@@ -363,16 +362,16 @@ Chaque BERT est évalué sur les chansons qu'il n'a jamais vues. Pour comparer, 
 
 | BERT | Prédit | Chansons prédites | RMSE | RMSE sans modèle | R² | Passage gardé |
 |---|---|---:|---:|---:|---:|---:|
-| 1 | pli 1 | 3 484 | 0,1343 | 0,1587 | 0,281 | 1 |
-| 2 | pli 2 | 3 073 | 0,1353 | 0,1686 | 0,356 | 3 |
-| 3 | pli 3 | 3 514 | 0,1309 | 0,1672 | 0,382 | 2 |
-| 4 | pli 4 | 3 324 | 0,1298 | 0,1629 | 0,363 | 2 |
-| 5 | pli 5 | 3 203 | 0,1368 | 0,1662 | 0,318 | 1 |
-| **6** | **test** | **4 134** | **0,1329** | **0,1603** | **0,312** | **2** |
+| 1 | pli 1 | 4 294 | 0,1317 | 0,1665 | 0,373 | 1 |
+| 2 | pli 2 | 3 736 | 0,1336 | 0,1661 | 0,349 | 1 |
+| 3 | pli 3 | 3 640 | 0,1352 | 0,1667 | 0,336 | 1 |
+| 4 | pli 4 | 3 627 | 0,1301 | 0,1630 | 0,359 | 2 |
+| 5 | pli 5 | 3 381 | 0,1337 | 0,1682 | 0,366 | 2 |
+| **6** | **test** | **4 749** | **0,1349** | **0,1642** | **0,326** | **1** |
 
-- **Les paroles en disent long sur la danceability** : sans connaître le genre ni la durée, BERT explique environ un tiers des différences entre les chansons (R² de 0,28 à 0,38).
-- **Le résultat tient sur le test** : la RMSE y est de 0,1329, contre 0,1334 en moyenne sur les cinq plis.
-- **Trois passages suffisent.** L'erreur d'entraînement baisse à chaque passage (0,139, puis 0,128, puis 0,118 en moyenne), mais l'erreur de validation ne bouge presque plus (0,136, puis 0,135, puis 0,136). BERT commence donc à apprendre les chansons par cœur.
+- **Les paroles en disent long sur la danceability** : sans connaître le genre ni la durée, BERT explique environ un tiers des différences entre les chansons (R² de 0,33 à 0,37).
+- **Le résultat tient sur le test** : la RMSE y est de 0,1349, contre 0,1329 en moyenne sur les cinq plis.
+- **Trois passages suffisent.** L'erreur d'entraînement baisse à chaque passage (0,139, puis 0,127, puis 0,118 en moyenne), mais l'erreur de validation ne bouge presque plus (0,132, puis 0,131, puis 0,132). BERT commence donc à apprendre les chansons par cœur.
 
 ![Erreur de chaque BERT à chaque passage](bert_finetuned_curves.png)
 
@@ -390,7 +389,7 @@ Chaque tableau existe en CSV et en image. Le script 3 n'écrit rien ici, seuleme
 |---|---|
 | `corpus_summary` | Taille, provenance, doublons et qualité du corpus |
 | `words_per_document.png` | Nombre de mots par morceau |
-| `stopwords_vocalises`, `lemmatization_comparison`, `min_df_choice`, `max_df_choice` | Justification des choix du prétraitement |
+| `min_df_choice`, `max_df_choice` | Justification des deux seuils de fréquence |
 | `document_frequency.png` | Dans combien de morceaux apparaît chaque mot, avec les deux seuils |
 | `vocabulary_reduction` | Nombre de mots différents après chaque étape |
 | `max_features_choice` | Justification des 1 000 mots du TF-IDF |

@@ -27,14 +27,13 @@ SCRAPED_DIR = DATA_DIR / "3_scraped"    # un sous-dossier par source (par src/p3
 # LRCLIB (paroles, par src/p3_scraping/lrclib.py)
 LRCLIB_DIR = SCRAPED_DIR / "lrclib"
 LRCLIB_LYRICS_PATH = LRCLIB_DIR / "lyrics_lrclib.parquet"  # une ligne par morceau traité, relu à la relance pour reprendre
+LYRICS_SELECTION_PATH = LRCLIB_DIR / "lyrics_selection.csv"  # chansons en anglais ou instrumentales (par src/p3_scraping/lyrics_filter.py)
 LRCLIB_API = "https://lrclib.net/api"
 
-# ListenBrainz (MBID, métadonnées MusicBrainz, popularité, relations entre artistes,
-# par src/p3_scraping/listenbrainz.py)
+# ListenBrainz (identifiant, fiche, popularité et artistes similaires, par src/p3_scraping/listenbrainz.py)
 LISTENBRAINZ_DIR = SCRAPED_DIR / "listenbrainz"
 LISTENBRAINZ_API = "https://api.listenbrainz.org/1"
 LISTENBRAINZ_LABS_API = "https://labs.api.listenbrainz.org"  # API expérimentale (artistes similaires)
-MUSICBRAINZ_API = "https://musicbrainz.org/ws/2"  # recherche d'artiste par nom (1 requête / s)
 
 # Wikipédia (page de chaque artiste, par src/p3_scraping/wikipedia.py)
 WIKIPEDIA_DIR = SCRAPED_DIR / "wikipedia"
@@ -42,13 +41,13 @@ WIKIPEDIA_ARTISTS_PATH = WIKIPEDIA_DIR / "artists_wikipedia.csv"  # une ligne pa
 
 # --- Chemins : jeu commun à toutes les sources (par src/p4_common_dataset/) -----------
 COMMON_DATA_DIR = DATA_DIR / "4_common_dataset"
-LYRICS_CLEAN_PATH = COMMON_DATA_DIR / "lyrics_clean.parquet"   # paroles LRCLIB nettoyées, en anglais (+ instrumentaux)
 # Morceaux présents dans toutes les sources, avec leur côté du découpage (train / test) : lu par
 # les métriques des paroles, le text mining et toutes les expériences
 COMMON_PATH = COMMON_DATA_DIR / "common_dataset.csv"
 
 # --- Chemins : variables tirées des données collectées ----------------------------
 FEATURES_DIR = DATA_DIR / "5_features"   # une table de variables par source (par src/p5_features/)
+LYRICS_CLEAN_PATH = FEATURES_DIR / "lyrics_clean.parquet"    # track_id + paroles nettoyées, lues aussi par src/p6_text_mining/
 LYRICS_FEATURES_PATH = FEATURES_DIR / "lyrics_features.csv"  # track_id + métriques des paroles
 
 TEXT_MINING_DATA_DIR = DATA_DIR / "6_text_mining"   # textes prétraités et vecteurs (par src/p6_text_mining/)
@@ -67,12 +66,10 @@ EXPLORATION_DIR = RESULTS_DIR / "1_exploration"   # sorties de p1_load_explore/e
 
 CLEANING_DIR = RESULTS_DIR / "2_cleaning"         # sorties de p2_clean/clean.py
 
-SCRAPING_DIR = RESULTS_DIR / "3_scraping"         # documentation des API (scripts/)
-LISTENBRAINZ_ENDPOINTS_PATH = SCRAPING_DIR / "listenbrainz_endpoints.md"  # ce que renvoie chaque endpoint public testé
-LRCLIB_ENDPOINTS_PATH = SCRAPING_DIR / "lrclib_endpoints.md"  # idem pour LRCLIB
+SCRAPING_DIR = RESULTS_DIR / "3_scraping"         # journal de p3_scraping/lyrics_filter.py, exemples de réponses des API
 # README.md (même dossier, écrit à la main) : documentation de la partie (collectes, appels, fichiers, fonctions)
 
-COMMON_DIR = RESULTS_DIR / "4_common_dataset"     # sorties de src/p4_common_dataset/ (journaux, contrôle des colonnes)
+COMMON_DIR = RESULTS_DIR / "4_common_dataset"     # sorties de src/p4_common_dataset/ (journal, contrôle des colonnes)
 
 LYRICS_DIR = RESULTS_DIR / "5_features" / "lyrics"            # sorties de p5_features/lyrics_features.py (corrélations)
 
@@ -120,14 +117,12 @@ UNIT_COLUMNS = [
     "valence",
 ]
 
-# Les 12 métriques des paroles (calculées par p5_features/lyrics_features.py)
+# Les 10 métriques des paroles (calculées par p5_features/lyrics_features.py)
 LYRICS_FEATURES = [
     "n_words",
     "words_per_minute",
     "lexical_diversity",
     "repeated_line_ratio",
-    "top_line_share",
-    "share_vocables",
     "sentiment_compound",
     "sentiment_pos",
     "sentiment_neg",
