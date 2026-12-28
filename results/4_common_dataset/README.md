@@ -52,6 +52,7 @@ Pour mesurer ce qu'apporte une source, il faut que **seules les variables change
 | `load_sources()` | Lit chaque source et ne garde que les colonnes utiles, renommées avec leur origine (`wiki_…`, `lb_…`). Reprend les noms d'artistes de ListenBrainz. S'arrête avec un message si un fichier manque |
 | `keep_common_tracks(...)` | Applique les filtres 1 à 3, chacun noté dans le journal, puis joint les colonnes. `validate` provoque une erreur si une clé est en double, car la jointure ajouterait des lignes |
 | `add_split(df)` | Ajoute la colonne `split` avec `StratifiedGroupKFold` : 5 parts d'artistes différents, la 1re devient le test |
+| `describe_split(df)` | Compte les morceaux et les artistes du train et du test, puis les morceaux dont un artiste crédité est aussi dans le train |
 | `source_of(column)` | Donne la source d'une colonne d'après son nom |
 | `check_dataset(df)` | S'arrête si un morceau est en double, si la danceability sort de [0, 1] ou si un artiste est des deux côtés. Décrit ensuite chaque colonne |
 | `build_common_dataset()` | Enchaîne le tout et enregistre les fichiers |
@@ -81,6 +82,7 @@ N'y sont pas, et se rejoignent si besoin :
 |---|---|
 | `data/4_common_dataset/common_dataset.csv` | **La table commune** : 26 319 morceaux, 29 colonnes, avec le découpage `split` |
 | `common_log.csv` / `.png` | Le journal : morceaux retirés par chaque source |
+| `split_summary.csv` / `.png` | Le train et le test : morceaux, artistes, danceability moyenne, artistes crédités en commun |
 | `columns_check.csv` / `.png` | Chaque colonne : source, type, nombre de valeurs différentes, part de cases vides |
 
 ---
@@ -88,5 +90,5 @@ N'y sont pas, et se rejoignent si besoin :
 ## Limites
 
 - **Le jeu n'est plus représentatif de Spotify.** Il favorise les artistes connus (page Wikipédia) et anglophones (paroles). Les résultats valent pour ce type de morceaux.
-- **Artistes invités** : le découpage est groupé par artiste *principal*. Un artiste invité sur un morceau du test peut donc être artiste principal dans le train.
+- **Artistes invités** : le découpage est groupé par artiste *principal*. Un même artiste peut donc être crédité des deux côtés, par exemple comme invité sur un morceau du test. C'est le cas de **1 547 morceaux du test sur 5 264** (`split_summary`).
 - **Paroles communes au train et au test** : 5 textes sont présents des deux côtés, chantés par des artistes différents (`corpus_summary`, partie 6). Ces morceaux sont gardés : ils sont trop peu nombreux pour fausser la mesure.

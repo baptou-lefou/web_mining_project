@@ -48,17 +48,45 @@ Le prétraitement est séparé parce qu'il sert au TF-IDF et à Doc2Vec : on peu
 | 2a | `normalize_text` | Minuscules, contractions développées (« can't » → « can not »), ponctuation, chiffres et alphabets non latins retirés | 47 037 |
 | 2b | `nltk.word_tokenize` | Coupe le texte en mots (fonction de la bibliothèque nltk) | 47 033 |
 | 2c | `remove_stopwords` | Retire les mots vides (the, you, and…) et les lettres seules | 46 870 |
+| – | `justify_extra_stopwords` | Compte les chansons qui contiennent les 3 mots vides ajoutés. Ne change rien | – |
 | 2d | `lemmatize_documents` | Ramène chaque mot à sa forme de base (« dancing » → « dance ») avec WordNet | 36 463 |
 | 2e | `justify_frequency` | Choisit les seuils de fréquence, réutilisés par le script 2 (et le minimum de 5 par le script 3) | 9 877 |
+| 3 | `show_frequent_words` | Compare les mots les plus fréquents avant et après, et dessine le nuage. Ne change rien | – |
 | – | `save_lemmas` | Enregistre les mots de l'étape 2d. Pas ceux de 2e : le filtre doit pouvoir être refait dans chaque pli d'une validation croisée | – |
 
 **Les choix** : la fonction `justify_frequency` produit les tableaux qui montrent d'où viennent les deux seuils. Elle ne change pas les mots enregistrés.
 
 | Choix | Pourquoi | Tableau |
 |---|---|---|
+| `would`, `could` et `us` ajoutés aux mots vides | Ce sont des mots grammaticaux absents de la liste de nltk. « I'd » devient « i would » quand on développe les contractions | `extra_stopwords` |
 | WordNet plutôt que Porter | Les mots restent lisibles (« baby » et non « babi ») | – |
 | `min_df = 5` | Retire 73 % des mots, trop rares, mais seulement 3,1 % du texte | `min_df_choice` |
 | `max_df = 0,5` | Ne retire que « go » et « know ». À 0,3, on perdrait « love » et « oh » | `max_df_choice` |
+
+### Quels mots reste-t-il après le prétraitement ?
+
+Les 10 mots les plus fréquents dans les chansons du train (les 15 premiers sont dans `frequent_words`) :
+
+| Rang | Avant | Occurrences | Après | Occurrences |
+|---:|---|---:|---|---:|
+| 1 | the | 185 469 | get | 43 673 |
+| 2 | i | 168 230 | go | 41 464 |
+| 3 | you | 156 466 | oh | 39 101 |
+| 4 | to | 100 262 | love | 35 031 |
+| 5 | and | 99 922 | know | 33 744 |
+| 6 | a | 89 476 | like | 29 407 |
+| 7 | me | 73 352 | want | 27 479 |
+| 8 | my | 68 855 | yeah | 24 203 |
+| 9 | in | 60 876 | come | 22 342 |
+| 10 | it | 56 995 | say | 20 388 |
+
+- **Avant** : seulement des mots grammaticaux (« the », « I », « you »), qu'on trouve dans n'importe quel texte.
+- **Après** : le vocabulaire des chansons apparaît (« love », « oh », « want »).
+- **« go » et « know »** sont encore là, car le tableau est fait avant le filtre par fréquence. Le TF-IDF les retire ensuite : ils sont dans plus de la moitié des chansons.
+
+![Les 50 mots les plus fréquents après le prétraitement](word_cloud.png)
+
+Plus un mot est grand, plus il est fréquent. La couleur ne veut rien dire.
 
 ---
 
@@ -392,6 +420,9 @@ Chaque tableau existe en CSV et en image. Le script 3 n'écrit rien ici, seuleme
 | `min_df_choice`, `max_df_choice` | Justification des deux seuils de fréquence |
 | `document_frequency.png` | Dans combien de morceaux apparaît chaque mot, avec les deux seuils |
 | `vocabulary_reduction` | Nombre de mots différents après chaque étape |
+| `extra_stopwords` | Nombre de chansons qui contiennent les 3 mots vides ajoutés |
+| `frequent_words` | Les 15 mots les plus fréquents avant et après le prétraitement |
+| `word_cloud.png` | Nuage des 50 mots les plus fréquents après le prétraitement |
 | `max_features_choice` | Justification des 1 000 mots du TF-IDF |
 | `tfidf_coverage.png` | La même chose en image : part du texte couverte selon le nombre de mots gardés |
 | `bert_model_choice` | Justification du modèle BERT : texte ignoré selon la limite de tokens |

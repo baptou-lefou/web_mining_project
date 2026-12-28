@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.colors import to_rgba
 from matplotlib.ticker import MultipleLocator, PercentFormatter
+from wordcloud import WordCloud
 
 from outils import config
 from outils.display import DEFAULT_DECIMALS, format_value
@@ -86,7 +87,7 @@ def plot_genres_per_track(df, out_dir):
     genres_per_id = df.groupby("track_id")["track_genre"].nunique()  # nombre de genres de chaque track_id
     counts = genres_per_id.value_counts().sort_index()                # combien de track_id ont 1, 2, 3... genres
 
-    fig, ax = plt.subplots(figsize=(6, 4))
+    fig, ax = plt.subplots(figsize=(7, 4))
     bars = ax.bar(counts.index.astype(str), counts.values, color=BLUE)
     ax.bar_label(bars)  # nombre écrit au-dessus de chaque barre
     ax.set_title("Nombre de genres par track_id")
@@ -101,7 +102,7 @@ def plot_genre_danceability(df, out_dir):
     lowest = median.head(10)
     highest = median.tail(10)
 
-    fig, ax = plt.subplots(figsize=(7, 6))
+    fig, ax = plt.subplots(figsize=(7, 5))
     ax.barh(lowest.index, lowest.values, color=GREY)
     ax.barh(highest.index, highest.values, color=BLUE)
     ax.axvline(df[config.TARGET].median(), color=RED, ls="--", label="médiane globale")
@@ -143,6 +144,24 @@ def plot_best_model_diagnostics(predictions, best_name, out_dir):
     ax2.set(title=f"Erreurs (écart-type = {errors.std():.3f})",
             xlabel="erreur", ylabel="nombre de morceaux")
     _save(fig, out_dir, "best_model_diagnostics.png")
+
+
+def plot_importance(importance, out_dir):
+    """L'importance de chaque variable dans le modèle final, en %. La couleur montre d'où vient la variable."""
+    rows = importance.iloc[::-1]   # barh dessine de bas en haut : la plus importante finit en haut
+    colors = {"Baseline": GREY, "Paroles": BLUE, "Graphe": RED}
+
+    fig, ax = plt.subplots(figsize=(9, 5.5))
+    for source, color in colors.items():
+        part = rows["source"] == source
+        ax.barh(np.flatnonzero(part), rows.loc[part, "importance (%)"], color=color, label=source)
+    for i, value in enumerate(rows["importance (%)"]):
+        ax.text(value + 0.5, i, f"{value:.1f}", va="center", fontsize=8)
+    ax.set_yticks(range(len(rows)), rows["variable"])
+    ax.set_xlabel("Importance dans le modèle final (%)")
+    ax.margins(x=0.08)
+    ax.legend(loc="lower right")
+    _save(fig, out_dir, "variable_importance.png")
 
 
 def plot_enriched_models(performances, out_dir):
@@ -308,6 +327,17 @@ def plot_pca_components(variances, shares, out_dir):
 
 
 # --- Figures des paroles (parties 5 et 6) ---------------------------------------
+def plot_word_cloud(counts, out_dir):
+    """Les 50 mots les plus fréquents : plus un mot est grand, plus il revient souvent. La couleur ne veut rien dire."""
+    cloud = WordCloud(width=1600, height=800, background_color="white", random_state=config.RANDOM_STATE)
+    cloud.generate_from_frequencies(dict(counts.most_common(50)))
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+    ax.imshow(cloud, interpolation="bilinear")
+    ax.axis("off")
+    _save(fig, out_dir, "word_cloud.png")
+
+
 def plot_tfidf_coverage(coverage, sizes, chosen, out_dir):
     """Pourquoi garder `chosen` mots dans le TF-IDF ? La part du texte couverte par les 1, 2, 3… mots les
     plus fréquents du train. Les points sont les tailles du tableau max_features_choice."""

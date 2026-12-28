@@ -17,7 +17,7 @@
 | 2. `baseline_vs_lyrics_features.py` | Les 10 variables des paroles aident-elles, et lesquelles surtout ? | 3 min | `baseline_vs_lyrics_features/` |
 | 3. `baseline_vs_texts.py` | Et si on donne au modèle le texte lui-même, transformé en nombres ? | 40 min | `baseline_vs_texts/` |
 | 4. `baseline_vs_graph.py` | Le graphe des artistes ajoute-t-il encore quelque chose ? | 7 min | `baseline_vs_graph/` |
-| 5. `final_model.py` | Que prédit le meilleur modèle pour chaque chanson du test ? | 1 min | `final_model/` |
+| 5. `final_model.py` | Que prédit le meilleur modèle pour chaque chanson du test, et quelles variables utilise-t-il le plus ? | 3 min | `final_model/` |
 
 Le script 1 règle le modèle. Les scripts 2, 3 et 4 reprennent ses réglages sans les changer : seules les variables changent. **Un écart entre deux modèles vient donc forcément de leurs variables.**
 
@@ -110,6 +110,7 @@ Les scripts 2 et 3 évaluent leurs modèles avec les mêmes fonctions :
 |---|---|
 | `load_table()` | Lit le jeu commun et lui ajoute les 10 variables des paroles |
 | `make_pairs(df)` | Prépare les 6 couples (morceaux d'entraînement, morceaux évalués) : les 5 plis du train, puis le test |
+| `train_model(train, extra_features)` | Entraîne XGBoost, et renvoie le modèle avec la liste de ses colonnes |
 | `train_and_predict(train, evaluated, extra_features)` | Entraîne XGBoost, puis prédit la danceability des morceaux de `evaluated` |
 | `fit_and_score(train, evaluated, extra_features)` | Entraîne XGBoost avec la baseline + `extra_features` et les hyperparamètres relus dans `baseline/run_info.json`, puis calcule la RMSE, la MAE et le R² sur les morceaux évalués |
 
@@ -382,12 +383,14 @@ L'analyse complète, avec les hypothèses, les limites et la conclusion, est dan
 
 Le graphe des artistes (partie 7) peut devenir des colonnes de deux façons : **les cinq mesures**, ou **DeepWalk**, un vecteur par artiste. On les ajoute à deux modèles : la baseline, puis la baseline + textes (les 10 variables et Doc2Vec en 6 colonnes).
 
-| Graphe ajouté | Colonnes | Baseline : RMSE CV | Plis | RMSE test | R² test | + textes : RMSE CV | Plis | RMSE test | R² test |
+| Graphe ajouté | Colonnes | Baseline : RMSE CV (écart-type) | Plis | RMSE test | R² test | + textes : RMSE CV (écart-type) | Plis | RMSE test | R² test |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| sans graphe | – | 0,1326 | – | 0,1369 | 0,365 | 0,1233 | – | 0,1234 | 0,484 |
-| 5 mesures | 22 | 0,1301 | 4 sur 5 | 0,1301 | 0,427 | 0,1234 | 2 sur 5 | 0,1224 | 0,493 |
-| DeepWalk (25 colonnes) | 25 | 0,1279 | 5 sur 5 | **0,1260** | **0,462** | **0,1213** | 4 sur 5 | **0,1200** | **0,512** |
-| 5 mesures + DeepWalk | 47 | **0,1278** | 5 sur 5 | 0,1278 | 0,447 | 0,1216 | 5 sur 5 | 0,1205 | 0,508 |
+| sans graphe | – | 0,1326 (0,0022) | – | 0,1369 | 0,365 | 0,1233 (0,0015) | – | 0,1234 | 0,484 |
+| 5 mesures | 22 | 0,1301 (0,0028) | 4 sur 5 | 0,1301 | 0,427 | 0,1234 (0,0011) | 2 sur 5 | 0,1224 | 0,493 |
+| DeepWalk (25 colonnes) | 25 | 0,1279 (0,0012) | 5 sur 5 | **0,1260** | **0,462** | **0,1213** (0,0014) | 4 sur 5 | **0,1200** | **0,512** |
+| 5 mesures + DeepWalk | 47 | **0,1278** (0,0019) | 5 sur 5 | 0,1278 | 0,447 | 0,1216 (0,0014) | 5 sur 5 | 0,1205 | 0,508 |
+
+L'**écart-type** dit de combien l'erreur change d'un pli à l'autre. Plusieurs écarts entre les modèles sont plus petits que lui : c'est pourquoi le tableau donne aussi le nombre de **plis** où l'erreur baisse.
 
 ![RMSE des huit modèles, sans puis avec les textes](baseline_vs_graph/figures/graph_rmse.png)
 
@@ -426,6 +429,27 @@ En moyenne, une prédiction s'écarte de 0,096 de la vraie valeur (c'est la MAE)
 
 **Le modèle est prudent** : il prédit trop haut les chansons très peu dansantes, et trop bas les plus dansantes. On le voit à gauche : le nuage est moins incliné que la ligne rouge, qui serait une prédiction parfaite.
 
+### Quelles variables comptent le plus ?
+
+**XGBoost le calcule lui-même pendant l'entraînement.** Ses arbres posent des questions comme « le débit dépasse-t-il 90 mots par minute ? ». Chaque question fait baisser l'erreur, et XGBoost note de combien. L'importance d'une variable est **sa part dans toutes ces baisses** : le total fait 100 %.
+
+![Importance de chaque variable dans le modèle final](final_model/figures/variable_importance.png)
+
+| Variable | Source | Importance |
+|---|---|---:|
+| **DeepWalk (25 colonnes)** | Graphe | **53,8 %** |
+| Doc2Vec (6 colonnes) | Paroles | 16,1 % |
+| Débit (mots par minute) | Paroles | 12,0 % |
+| Genre Spotify | Baseline | 7,6 % |
+| Durée | Baseline | 2,2 % |
+| Les dix autres | Paroles et baseline | 1,7 % ou moins chacune |
+
+Le genre devient une colonne par genre, et un vecteur a plusieurs colonnes : leurs importances sont additionnées. C'est pourquoi on prend le **total** des baisses (`total_gain`). Par défaut, XGBoost donne leur moyenne, qui ne s'additionne pas.
+
+**Important ne veut pas dire irremplaçable.** Sans DeepWalk, le modèle réentraîné fait 0,1234 sur le test, contre 0,1200 avec : il se rabat sur le genre et les paroles, qui contiennent une partie de la même information. L'importance dit donc sur quoi le modèle **s'appuie**, pas ce qu'on perdrait sans la variable.
+
+**Deux limites** : l'importance est mesurée sur les chansons d'entraînement, et elle ne dit pas dans quel sens la variable joue.
+
 ---
 
 ## Fichiers produits
@@ -450,7 +474,8 @@ En moyenne, une prédiction s'écarte de 0,096 de la vraie valeur (c'est la MAE)
 | | `figures/` | `graph_rmse.png` : les huit modèles. `deepwalk_sizes.png` : le choix de la taille |
 | `final_model/` | `predictions.csv` | Une ligne par chanson du test : l'identifiant, le titre, l'artiste, le genre, la vraie danceability (`y_true`), les deux prédictions et l'erreur (vraie valeur - modèle final) |
 | | `scores.csv` (+ image) | La RMSE, la MAE et le R² des deux modèles sur le test |
-| | `figures/` | `best_model_diagnostics.png` : les prédictions et les erreurs |
+| | `importance.csv` (+ image) | L'importance de chaque variable dans le modèle final, en % |
+| | `figures/` | `best_model_diagnostics.png` : les prédictions et les erreurs. `variable_importance.png` : les variables, de la plus importante à la moins importante |
 
 Les trois fichiers `interpretation.md` sont écrits à la main à partir de ces tableaux.
 
@@ -464,7 +489,7 @@ Les trois fichiers `interpretation.md` sont écrits à la main à partir de ces 
 |---|---|
 | `config.py` | Les chemins (`COMMON_PATH`, `EXPERIMENTS_DIR`, `BASELINE_DIR`…), le protocole (`RANDOM_STATE`, `TEST_SIZE`, `CV_FOLDS`, `GROUP_COLUMN`, `N_ITER`) et les variables (`TARGET`, `BASELINE_NUMERIC`, `BASELINE_CATEGORICAL`, `LYRICS_FEATURES`) |
 | `models.py` | `make_preprocessing`, `dummy`, `random_forest`, `xgboost` |
-| `evaluation.py` | `load_table`, `make_pairs`, `train_and_predict`, `fit_and_score` |
+| `evaluation.py` | `load_table`, `make_pairs`, `train_model`, `train_and_predict`, `fit_and_score` |
 | `files.py` | `check_file` (vérifie qu'un fichier existe, et dit sinon quel script lancer), `save_table` (affiche un tableau, puis l'enregistre en CSV et en image) |
 | `display.py` | `print_part`, `print_section`, `print_table` |
 | `viz.py` | `plot_model_comparison`, `plot_best_model_diagnostics` (baseline), `plot_enriched_models`, `plot_feature_gains` (10 variables), `plot_texts_rmse`, `plot_pca_components` (textes) |

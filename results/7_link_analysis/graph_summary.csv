@@ -1,8 +1,13 @@
 mesure,valeur
 Artistes dans le graphe,4734
 Artistes sans aucun lien,110
+Chansons de ces artistes sans lien,276
 Flèches,89777
 Densité (part des flèches possibles),0.004006824593852492
+in_degree par artiste (médiane),7.0
+Artistes avec un in_degree d'au moins 100,145
+Distance moyenne (en flèches),7.391959589162511
+Distance la plus longue (en flèches),22
 Communautés,18
 Artistes dans la plus grande communauté,848
 Modularité,0.6718818574996476

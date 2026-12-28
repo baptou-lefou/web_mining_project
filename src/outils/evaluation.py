@@ -40,8 +40,8 @@ def make_pairs(df):
     return pairs + [(train, test)]
 
 
-def train_and_predict(train, evaluated, extra_features):
-    """Entraîne XGBoost sur `train`, avec la baseline + `extra_features`, puis prédit `evaluated`.
+def train_model(train, extra_features):
+    """Entraîne XGBoost sur `train`, avec la baseline + `extra_features`. Renvoie le modèle et ses colonnes.
 
     Les hyperparamètres sont ceux trouvés par baseline.py, sans nouvelle recherche : un écart entre
     deux modèles vient donc de leurs variables, et de rien d'autre."""
@@ -55,6 +55,12 @@ def train_and_predict(train, evaluated, extra_features):
     pipeline, _ = xgboost(numeric, config.BASELINE_CATEGORICAL)   # les plages ne servent pas : aucune recherche
     pipeline.set_params(**best_params).fit(train[features], train[config.TARGET])
 
+    return pipeline, features
+
+
+def train_and_predict(train, evaluated, extra_features):
+    """Entraîne le modèle sur `train`, puis prédit `evaluated`."""
+    pipeline, features = train_model(train, extra_features)
     return pipeline.predict(evaluated[features])
 
 

@@ -24,6 +24,7 @@ dependencies = [
     "torch>=2.16.0",
     "tqdm>=4.70.1",
     "vadersentiment>=3.3.2",
+    "wordcloud>=1.9.6",
     "xgboost>=3.2.0",
 ]
 

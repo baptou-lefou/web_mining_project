@@ -96,7 +96,7 @@ def cv_rmse(scores, graphs):
 
 # --- 3. Les tableaux ---------------------------------------------------------------
 def build_table(scores, graphs, with_test):
-    """Une ligne par version du graphe. « plis » = sur combien des 5 plis l'erreur est plus petite que
+    """Une ligne par version du graphe. « écart-type » = de combien la RMSE change d'un pli à l'autre. « plis » = sur combien des 5 plis l'erreur est plus petite que
     « sans graphe ». with_test : ajoute les scores du test."""
     table = pd.DataFrame({"colonnes": [len(columns) for columns in graphs.values()]},
                          index=pd.Index(graphs, name="graphe ajouté"))
@@ -104,6 +104,7 @@ def build_table(scores, graphs, with_test):
         model_scores = scores[scores["model"] == model]
         folds = model_scores[model_scores["fold"] != "test"].pivot(index="graph", columns="fold", values="rmse")
         table[f"{model} : RMSE CV"] = folds.mean(axis=1)
+        table[f"{model} : écart-type"] = folds.std(axis=1)
         table[f"{model} : plis"] = (folds < folds.loc["sans graphe"]).sum(axis=1).astype(str) + " sur 5"
         table.loc["sans graphe", f"{model} : plis"] = "–"   # rien à comparer : c'est la référence
         if with_test:

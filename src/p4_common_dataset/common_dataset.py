@@ -22,7 +22,7 @@ Le découpage train / test est fait ici, une seule fois, et enregistré dans la 
 
 Sorties :
   - data/4_common_dataset/common_dataset.csv : une ligne par morceau, toutes les sources jointes ;
-  - results/4_common_dataset/ : journal (morceaux retirés par chaque source) et
+  - results/4_common_dataset/ : journal (morceaux retirés par chaque source), tailles du train et du test, et
     contrôle des colonnes (source, type, cases vides), en CSV et en image.
 """
 import sys
@@ -145,9 +145,6 @@ def check_dataset(df):
     assert not set(train["main_artist"]) & set(test["main_artist"]), "Un artiste est dans le train et dans le test"
 
     print(f"\nMorceaux : {len(df)}, artistes : {df['main_artist'].nunique()}, instrumentaux : {df['is_instrumental'].sum()}")
-    print(f"Train : {len(train)} morceaux ({len(train) / len(df):.1%}), {train['main_artist'].nunique()} artistes")
-    print(f"Test  : {len(test)} morceaux ({len(test) / len(df):.1%}), {test['main_artist'].nunique()} artistes, aucun en commun")
-    print(f"Danceability moyenne : train {train[config.TARGET].mean():.3f}, test {test[config.TARGET].mean():.3f}")
 
     return pd.DataFrame({
         "colonne": df.columns,
@@ -156,6 +153,25 @@ def check_dataset(df):
         "valeurs différentes": [df[col].nunique() for col in df.columns],
         "cases vides (%)": [f"{df[col].isna().mean() * 100:.1f}" for col in df.columns],
     })
+
+
+def describe_split(df):
+    """Une ligne pour le train, une pour le test. La dernière colonne compte les morceaux dont un artiste crédité,
+    même invité, a aussi un morceau dans le train."""
+    train_artists = set(df.loc[df["split"] == "train", "artists"].str.split(";").explode())
+    rows = []
+    for name in ["train", "test"]:
+        part = df[df["split"] == name]
+        in_train = [any(artist in train_artists for artist in artists.split(";")) for artists in part["artists"]]
+        rows.append({
+            "partie": name,
+            "morceaux": len(part),
+            "part (%)": len(part) / len(df) * 100,
+            "artistes principaux": part["main_artist"].nunique(),
+            "danceability moyenne": part[config.TARGET].mean(),
+            "morceaux avec un artiste crédité dans le train": sum(in_train),
+        })
+    return pd.DataFrame(rows)
 
 
 # Appel par un fichier extérieur
@@ -168,6 +184,9 @@ def build_common_dataset():
 
     report = pd.DataFrame(log, columns=["étape", "lignes retirées", "lignes restantes", "motif"])
     save_table(report, "Journal : morceaux retirés par chaque source", config.COMMON_DIR, "common_log")
+
+    print_section("Découpage")
+    save_table(describe_split(df), "Le train et le test", config.COMMON_DIR, "split_summary")
 
     print_section("Contrôle des colonnes")
     save_table(check_dataset(df), "Colonnes de la table commune", config.COMMON_DIR, "columns_check")

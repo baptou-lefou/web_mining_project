@@ -25,6 +25,7 @@ Besoins :
   2e. justify_frequency() : choisit les seuils pour retirer les termes trop rares (min_df) ou
       trop répandus (max_df), comptés sur le train. lyrics_tfidf.py réutilise ces seuils.
 justify_frequency() montre d'où viennent ces seuils. Elle ne change pas les lemmes.
+  3. show_frequent_words() : les mots les plus fréquents avant et après le prétraitement, et un nuage de mots.
 
 Outils repris du cours (exercices 6 à 9 de mlsmm2153) : nltk pour les tokens,
 les mots vides et la lemmatisation.
@@ -188,9 +189,10 @@ def normalize_text(text):
 
 
 # --- Étape 2c : mots vides (exercice 6) -----------------------------------------
-# Liste nltk (198 mots grammaticaux : the, i, you, and, not...), plus 3 mots que notre
-# développement des contractions fait apparaître (« I'd » -> would, « let's » -> us) et
-# qui sont aussi grammaticaux que « should » ou « we », déjà dans la liste.
+# Liste nltk (198 mots grammaticaux : the, i, you, and, not...), plus 3 mots absents de cette liste,
+# alors qu'ils sont aussi grammaticaux que « should » ou « we », qui y sont. Ils sont fréquents, en
+# partie à cause des contractions développées (« I'd » -> would) : voir justify_extra_stopwords().
+# Ces 3 mots ont été choisis avec l'aide d'une IA générative (Claude).
 EXTRA_STOPWORDS = {"would", "could", "us"}
 
 
@@ -206,6 +208,15 @@ def remove_stopwords(documents):
 # On ramène chaque mot à sa forme du dictionnaire : dancing / danced / dances -> dance.
 # Les mots restent lisibles, alors que la racinisation de Porter coupe leur fin (baby -> babi).
 LEMMATIZER = nltk.stem.WordNetLemmatizer()
+
+
+def justify_extra_stopwords(train):
+    """Dans combien de chansons du train trouve-t-on les 3 mots ajoutés ? Contractions développées comprises."""
+    rows = []
+    for word in sorted(EXTRA_STOPWORDS):
+        n_songs = sum(word in tokens for tokens in train["tokens"])
+        rows.append({"mot ajouté": word, "chansons": n_songs, "% des chansons": n_songs / len(train) * 100})
+    save_table(pd.DataFrame(rows), "Mots vides ajoutés à la liste de nltk", config.TEXT_MINING_DIR, "extra_stopwords", decimals=1)
 
 
 def lemmatize(token):
@@ -275,6 +286,20 @@ def justify_frequency(train):
 
 
 # --- Enregistrement des lemmes -----------------------------------------------------
+# --- Étape 3 : les mots les plus fréquents ----------------------------------------
+def show_frequent_words(train):
+    """Les 15 mots les plus fréquents du train avant et après le prétraitement, puis le nuage des lemmes."""
+    before = Counter(word for text in train["lyrics_clean"] for word in text.lower().split())
+    after = Counter(lemma for lemmas in train["lemmas"] for lemma in lemmas)
+
+    table = pd.DataFrame({"rang": range(1, 16)})
+    for name, counts in [("avant", before), ("après", after)]:
+        table[f"mot {name}"] = [word for word, _ in counts.most_common(15)]
+        table[f"occurrences {name}"] = [count for _, count in counts.most_common(15)]
+    save_table(table, "Mots les plus fréquents avant et après le prétraitement", config.TEXT_MINING_DIR, "frequent_words")
+    viz.plot_word_cloud(after, config.TEXT_MINING_DIR)
+
+
 def save_lemmas(corpus, docs):
     """Enregistre les lemmes (étape 2d) de chaque morceau de la table commune, en une chaîne
     séparée par des espaces. Un instrumental n'a pas de paroles : sa chaîne est vide.
@@ -312,3 +337,7 @@ if __name__ == "__main__":
     print_section("D'où viennent les seuils de fréquence (sur le train seulement)")
     train = docs[docs["split"] == "train"]
     justify_frequency(train)        # étape 2e
+
+    print_section("Les mots vides ajoutés et les mots les plus fréquents (train)")
+    justify_extra_stopwords(train)
+    show_frequent_words(train)
