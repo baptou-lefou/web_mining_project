@@ -18,8 +18,8 @@ La variable cible est `danceability`. Les autres variables audio calculées par 
 | 4. Jeu commun | Garder les 26 319 morceaux présents dans toutes les sources et fixer le découpage train / test. | Réalisé |
 | 5. Variables | Calculer des métriques directement sur les données collectées (paroles : volume, répétition, sentiment, rythme…). | Paroles réalisées |
 | 6. Text Mining | Préparer les textes, puis les transformer en variables explicatives (paroles, biographies Wikipédia). | Paroles : prétraitement, TF-IDF, Doc2Vec, BERT et BERT fine-tuné réalisés. Biographies : BERT réalisé |
-| 7. Link Analysis | Construire les graphes de relations et calculer des indicateurs de réseau. | À réaliser |
-| 8. Expériences | Entraîner la baseline (durée, genre Spotify, caractère explicite), puis lui comparer les modèles enrichis selon le même protocole. | Réalisé pour les paroles et les biographies, seules puis réunies : [tous les résultats en un tableau](results/8_experiments/README.md). Link Analysis à venir |
+| 7. Link Analysis | Relier les artistes qui se ressemblent dans un graphe, calculer la place de chacun (degré, PageRank, intermédiarité, proximité, communautés), puis apprendre un vecteur par artiste avec DeepWalk. | Réalisé : [le graphe et ses mesures](results/7_link_analysis/README.md) |
+| 8. Expériences | Entraîner la baseline (durée, genre Spotify, caractère explicite), puis lui comparer les modèles enrichis selon le même protocole, et prédire enfin les chansons du test avec le meilleur modèle. | Réalisé pour les paroles, les biographies et le graphe : [tous les résultats](results/8_experiments/README.md) |
 
 Ces numéros sont ceux des dossiers de `src/`, `data/` et `results/`.
 
@@ -72,7 +72,7 @@ Les données sont partagées sur Git, sauf les pages Wikipédia entières (278 M
 
 Les informations Wikipédia peuvent apporter un contexte musical complémentaire au genre Spotify : sous-genres, période d'activité, instruments.
 
-Le Link Analysis pourra s'appuyer sur trois types de liens : les artistes similaires et les crédits de musiciens de ListenBrainz, et les duos, visibles dans la colonne `artists` de Spotify. Des indicateurs comme le degré ou le PageRank pourront être testés comme variables explicatives. Leur utilité pour la danceability n'est pas présumée : elle doit être mesurée.
+Le Link Analysis s'appuie sur les artistes similaires de ListenBrainz (voir le [README de la partie 7](results/7_link_analysis/README.md)). Le degré, le PageRank et les autres mesures aident la baseline, mais n'ajoutent rien aux paroles. DeepWalk, lui, améliore le meilleur modèle : sa RMSE passe de 0,1233 à 0,1213 en validation croisée.
 
 Expériences proposées : baseline seule, baseline + métadonnées Wikipédia, baseline + texte, baseline + réseau, puis combinaison des enrichissements. Les expériences devront conserver la même population de test et la même séparation groupée ; les données manquantes seront gérées explicitement. Les transformations apprises (vocabulaire, imputations, etc.) seront ajustées uniquement sur le train de chaque pli. Le périmètre de construction du graphe devra être explicité pour éviter de confondre une évaluation inductive avec une évaluation transductive.
 
@@ -110,11 +110,12 @@ src/
   p4_common_dataset/            # morceaux communs à toutes les sources, train / test
   p5_features/                  # nettoyage des paroles, puis variables tirées directement d'elles
   p6_text_mining/               # préparation des textes, vecteurs TF-IDF, Doc2Vec et BERT, fine-tuning de BERT
-  p7_link_analysis/             # graphe d'artistes (à venir)
-  p8_experiments/               # la baseline, puis ce qu'apportent les 10 variables et les textes
+  p7_link_analysis/             # graphe des artistes, ses mesures et DeepWalk
+  p8_experiments/               # la baseline, puis ce qu'apportent les 10 variables, les textes et le graphe, et les prédictions finales
   outils/                       # configuration, modèles, évaluation, figures et fonctions communes
-data/                          # 1_raw, 2_clean, 3_scraped, 4_common_dataset, 5_features, 6_text_mining
+data/                          # 1_raw, 2_clean, 3_scraped, 4_common_dataset, 5_features, 6_text_mining, 7_link_analysis
 results/                       # même numérotation que src/
+gephi/                         # graphe des artistes : nœuds, flèches et projet Gephi
 rapport_MLSMM2153_group_11.pdf # rapport (seul le PDF est dans Git, pas les fichiers LaTeX)
 Enonce - Projet Web Mining*.pdf  # énoncé du projet
 pyproject.toml                 # dépendances Python

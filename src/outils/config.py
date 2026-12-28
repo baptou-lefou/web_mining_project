@@ -34,6 +34,7 @@ LRCLIB_API = "https://lrclib.net/api"
 LISTENBRAINZ_DIR = SCRAPED_DIR / "listenbrainz"
 LISTENBRAINZ_API = "https://api.listenbrainz.org/1"
 LISTENBRAINZ_LABS_API = "https://labs.api.listenbrainz.org"  # API expérimentale (artistes similaires)
+SIMILAR_ARTISTS_PATH = LISTENBRAINZ_DIR / "similar_artists.csv"  # une ligne par paire d'artistes similaires
 
 # Wikipédia (page de chaque artiste, par src/p3_scraping/wikipedia.py)
 WIKIPEDIA_DIR = SCRAPED_DIR / "wikipedia"
@@ -59,6 +60,11 @@ LYRICS_BERT_FINETUNED_PATH = TEXT_MINING_DATA_DIR / "lyrics_bert_finetuned.parqu
 BERT_FINETUNED_DIR = TEXT_MINING_DATA_DIR / "bert_finetuned_model"  # le BERT fine-tuné final (ignoré par Git : trop gros)
 BIOGRAPHIES_BERT_PATH = TEXT_MINING_DATA_DIR / "biographies_bert.parquet"  # main_artist + un vecteur BERT par biographie
 
+LINK_ANALYSIS_DATA_DIR = DATA_DIR / "7_link_analysis"   # le graphe et ce qu'on en tire (par src/p7_link_analysis/)
+ARTIST_LINKS_PATH = LINK_ANALYSIS_DATA_DIR / "artist_links.csv"        # le graphe : une ligne par flèche
+ARTIST_MEASURES_PATH = LINK_ANALYSIS_DATA_DIR / "artist_measures.csv"  # artist_mbid + les cinq mesures
+DEEPWALK_PATH = LINK_ANALYSIS_DATA_DIR / "artist_deepwalk.parquet"     # artist_mbid + les vecteurs DeepWalk
+
 # --- Chemins : résultats -------------------------------------------------------
 # Même numérotation que les parties : results/<N>_... est produit par src/p<N>_...
 RESULTS_DIR = ROOT / "results"
@@ -75,9 +81,8 @@ LYRICS_DIR = RESULTS_DIR / "5_features" / "lyrics"            # sorties de p5_fe
 
 TEXT_MINING_DIR = RESULTS_DIR / "6_text_mining" / "lyrics"    # sorties des scripts lyrics_... de src/p6_text_mining/ (tableaux, figures)
 
-# Link analysis (graphe d'artistes) : à venir, pas encore utilisés
-LINK_ANALYSIS_DIR = RESULTS_DIR / "7_link_analysis"
-LINK_ANALYSIS_DATA_DIR = DATA_DIR / "7_link_analysis"
+LINK_ANALYSIS_DIR = RESULTS_DIR / "7_link_analysis"           # sorties de src/p7_link_analysis/ (tableaux)
+GEPHI_DIR = ROOT / "gephi"                                    # nœuds et flèches à importer dans Gephi, projet et image Gephi
 
 EXPERIMENTS_DIR = RESULTS_DIR / "8_experiments"   # sorties de src/p8_experiments/ (un sous-dossier par expérience)
 BASELINE_DIR = EXPERIMENTS_DIR / "baseline"       # ses hyperparamètres sont relus par les autres expériences

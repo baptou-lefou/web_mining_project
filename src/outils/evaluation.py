@@ -3,7 +3,8 @@ Ce fichier ne se lance pas seul.
 
   1. load_table() : lit la table commune, avec les 10 variables des paroles ;
   2. make_pairs() : prépare les 5 plis du train, puis le test ;
-  3. fit_and_score() : entraîne XGBoost, puis le mesure sur des morceaux qu'il n'a jamais vus.
+  3. train_and_predict() : entraîne XGBoost, puis prédit des morceaux qu'il n'a jamais vus ;
+  4. fit_and_score() : fait la même chose, et mesure les erreurs.
 """
 import json
 
@@ -39,8 +40,8 @@ def make_pairs(df):
     return pairs + [(train, test)]
 
 
-def fit_and_score(train, evaluated, extra_features):
-    """Entraîne XGBoost sur `train`, avec la baseline + `extra_features`, puis le mesure sur `evaluated`.
+def train_and_predict(train, evaluated, extra_features):
+    """Entraîne XGBoost sur `train`, avec la baseline + `extra_features`, puis prédit `evaluated`.
 
     Les hyperparamètres sont ceux trouvés par baseline.py, sans nouvelle recherche : un écart entre
     deux modèles vient donc de leurs variables, et de rien d'autre."""
@@ -54,9 +55,14 @@ def fit_and_score(train, evaluated, extra_features):
     pipeline, _ = xgboost(numeric, config.BASELINE_CATEGORICAL)   # les plages ne servent pas : aucune recherche
     pipeline.set_params(**best_params).fit(train[features], train[config.TARGET])
 
-    y_true, y_pred = evaluated[config.TARGET], pipeline.predict(evaluated[features])
+    return pipeline.predict(evaluated[features])
+
+
+def fit_and_score(train, evaluated, extra_features):
+    """Entraîne XGBoost avec train_and_predict(), puis mesure ses erreurs sur `evaluated`."""
+    y_true, y_pred = evaluated[config.TARGET], train_and_predict(train, evaluated, extra_features)
     return {
-        "n_features": len(features),
+        "n_features": len(config.BASELINE_CATEGORICAL + config.BASELINE_NUMERIC + extra_features),
         "rmse": root_mean_squared_error(y_true, y_pred),
         "mae": mean_absolute_error(y_true, y_pred),
         "r2": r2_score(y_true, y_pred),

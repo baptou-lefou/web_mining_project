@@ -1,27 +1,31 @@
 # Partie 8 : expériences de modélisation
 
-> **En bref** : on prédit la **danceability** d'un morceau, puis on mesure l'erreur sur des morceaux que le modèle n'a jamais vus. Le modèle de départ, la **baseline**, ne connaît que les métadonnées Spotify. On lui ajoute ensuite ce qu'on a tiré des paroles et des biographies (parties 5 et 6), avec **exactement les mêmes morceaux et le même protocole**, pour mesurer ce que chaque ajout apporte. **Le meilleur modèle** réunit la baseline, les 10 variables des paroles et Doc2Vec en 6 colonnes : par rapport à la baseline seule, l'erreur baisse de 7,0 % en validation croisée et de 9,9 % sur le test. Le BERT fine-tuné fait pratiquement aussi bien.
+> **En bref** : on prédit la **danceability** d'un morceau, puis on mesure l'erreur sur des morceaux que le modèle n'a jamais vus. Le modèle de départ, la **baseline**, ne connaît que les métadonnées Spotify. On lui ajoute ensuite ce qu'on a tiré des paroles et des biographies (parties 5 et 6), puis du graphe des artistes (partie 7), avec **exactement les mêmes morceaux et le même protocole**, pour mesurer ce que chaque ajout apporte. **Le meilleur modèle** réunit la baseline, les 10 variables des paroles, Doc2Vec (6 colonnes) et DeepWalk (25 colonnes) : par rapport à la baseline seule, l'erreur baisse de 8,5 % en validation croisée et de 12,4 % sur le test. Sans le graphe, elle baisse de 7,0 % et de 9,9 %.
 
 | | |
 |---|---|
-| **Scripts** | Dans `src/p8_experiments/` : `baseline.py`, `baseline_vs_lyrics_features.py`, puis `baseline_vs_texts.py` |
+| **Scripts** | Dans `src/p8_experiments/` : `baseline.py`, `baseline_vs_lyrics_features.py`, `baseline_vs_texts.py`, `baseline_vs_graph.py`, puis `final_model.py` |
 | **Lancement** | `uv run python src/p8_experiments/<script>`, dans cet ordre |
-| **Besoins** | Le jeu commun (partie 4), les 10 variables des paroles (partie 5) et les vecteurs des textes (partie 6). S'il manque un fichier, le script s'arrête avec un message qui dit quoi lancer |
+| **Besoins** | Le jeu commun (partie 4), les 10 variables des paroles (partie 5), les vecteurs des textes (partie 6) et ce qu'on a tiré du graphe (partie 7). S'il manque un fichier, le script s'arrête avec un message qui dit quoi lancer |
 | **Sorties** | Un dossier par script, dans `results/8_experiments/` |
 
-## Les trois scripts et leur rôle
+## Les cinq scripts et leur rôle
 
 | Script | La question posée | Durée | Dossier de résultats |
 |---|---|---|---|
 | 1. `baseline.py` | Que peut-on prédire avec les seules métadonnées du morceau ? | 5 min | `baseline/` |
 | 2. `baseline_vs_lyrics_features.py` | Les 10 variables des paroles aident-elles, et lesquelles surtout ? | 3 min | `baseline_vs_lyrics_features/` |
 | 3. `baseline_vs_texts.py` | Et si on donne au modèle le texte lui-même, transformé en nombres ? | 40 min | `baseline_vs_texts/` |
+| 4. `baseline_vs_graph.py` | Le graphe des artistes ajoute-t-il encore quelque chose ? | 7 min | `baseline_vs_graph/` |
+| 5. `final_model.py` | Que prédit le meilleur modèle pour chaque chanson du test ? | 1 min | `final_model/` |
 
-Le script 1 règle le modèle. Les scripts 2 et 3 reprennent ses réglages sans les changer : seules les variables changent. **Un écart entre deux modèles vient donc forcément de leurs variables.**
+Le script 1 règle le modèle. Les scripts 2, 3 et 4 reprennent ses réglages sans les changer : seules les variables changent. **Un écart entre deux modèles vient donc forcément de leurs variables.**
 
 ---
 
-## Tous les résultats en un tableau
+## Tous les résultats des textes en un tableau
+
+*Les résultats du graphe sont [plus bas](#script-4--le-graphe-baseline_vs_graphpy).*
 
 Un même texte peut donner plus ou moins de colonnes au modèle. On a donc essayé plusieurs versions de chacun, et ce tableau ne montre que **la meilleure** (toutes les autres sont [plus bas](#quelle-version-de-chaque-texte-garder-)).
 
@@ -52,7 +56,7 @@ La même chose en image. Plus la barre est courte, mieux c'est, et les traits en
 **Attention à l'axe** : il commence à 0,115, et non à 0. Sur un axe qui part de 0, toutes les barres auraient presque la même longueur. Il faut donc comparer les chiffres écrits au bout des barres : une barre deux fois plus longue ne veut pas dire une erreur deux fois plus grande.
 
 **Ce qu'il faut retenir** :
-1. **Le meilleur modèle réunit la baseline, les 10 variables et Doc2Vec en 6 colonnes.** Sa RMSE est de 0,1233 en CV et de 0,1234 sur le test, où il explique 48 % de la variance, contre 36 % pour la baseline.
+1. **Le meilleur modèle de texte réunit la baseline, les 10 variables et Doc2Vec en 6 colonnes.** C'est lui qui reçoit ensuite le graphe. Sa RMSE est de 0,1233 en CV et de 0,1234 sur le test, où il explique 48 % de la variance, contre 36 % pour la baseline.
 2. **Le BERT fine-tuné est à égalité avec lui.** Avec les 10 variables, il est à 0,1235 en CV, et un peu devant sur le test (0,1228). On choisit sur la CV, jamais sur le test : c'est donc Doc2Vec qu'on garde, mais l'écart est trop petit pour dire que l'un est vraiment meilleur que l'autre.
 3. **Les 10 variables des paroles apportent le plus** : 5,7 % d'erreur en moins à elles seules. Parmi les textes, seul le BERT fine-tuné fait aussi bien sans elles (0,1250 dans les deux cas).
 4. **Le TF-IDF et BERT sans fine-tuning n'apportent presque plus rien** une fois les 10 variables présentes : 0,2 % et 0,1 % d'erreur en moins.
@@ -100,12 +104,13 @@ Avec le pli 4 seulement, on aurait conclu que le TF-IDF aide. Les 5 plis montren
 
 ### Les fonctions communes (`src/outils/evaluation.py`)
 
-Les scripts 2 et 3 évaluent leurs modèles avec les mêmes trois fonctions :
+Les scripts 2 et 3 évaluent leurs modèles avec les mêmes fonctions :
 
 | Fonction | Rôle |
 |---|---|
 | `load_table()` | Lit le jeu commun et lui ajoute les 10 variables des paroles |
 | `make_pairs(df)` | Prépare les 6 couples (morceaux d'entraînement, morceaux évalués) : les 5 plis du train, puis le test |
+| `train_and_predict(train, evaluated, extra_features)` | Entraîne XGBoost, puis prédit la danceability des morceaux de `evaluated` |
 | `fit_and_score(train, evaluated, extra_features)` | Entraîne XGBoost avec la baseline + `extra_features` et les hyperparamètres relus dans `baseline/run_info.json`, puis calcule la RMSE, la MAE et le R² sur les morceaux évalués |
 
 ---
@@ -373,6 +378,56 @@ L'analyse complète, avec les hypothèses, les limites et la conclusion, est dan
 
 ---
 
+## Script 4 : le graphe (`baseline_vs_graph.py`)
+
+Le graphe des artistes (partie 7) peut devenir des colonnes de deux façons : **les cinq mesures**, ou **DeepWalk**, un vecteur par artiste. On les ajoute à deux modèles : la baseline, puis la baseline + textes (les 10 variables et Doc2Vec en 6 colonnes).
+
+| Graphe ajouté | Colonnes | Baseline : RMSE CV | Plis | RMSE test | R² test | + textes : RMSE CV | Plis | RMSE test | R² test |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| sans graphe | – | 0,1326 | – | 0,1369 | 0,365 | 0,1233 | – | 0,1234 | 0,484 |
+| 5 mesures | 22 | 0,1301 | 4 sur 5 | 0,1301 | 0,427 | 0,1234 | 2 sur 5 | 0,1224 | 0,493 |
+| DeepWalk (25 colonnes) | 25 | 0,1279 | 5 sur 5 | **0,1260** | **0,462** | **0,1213** | 4 sur 5 | **0,1200** | **0,512** |
+| 5 mesures + DeepWalk | 47 | **0,1278** | 5 sur 5 | 0,1278 | 0,447 | 0,1216 | 5 sur 5 | 0,1205 | 0,508 |
+
+![RMSE des huit modèles, sans puis avec les textes](baseline_vs_graph/figures/graph_rmse.png)
+
+**Ce qu'il faut retenir** :
+1. **DeepWalk améliore le meilleur modèle** : 1,6 % d'erreur en moins en CV, et 2,8 % sur le test. Il apporte une information que les paroles n'ont pas.
+2. **Les cinq mesures aident la baseline seule**, mais n'ajoutent rien une fois les textes présents.
+3. **25 colonnes suffisent** pour DeepWalk. La taille est choisie sur la validation croisée, avec les textes :
+
+![DeepWalk : RMSE en CV selon le nombre de colonnes](baseline_vs_graph/figures/deepwalk_sizes.png)
+
+| Fonction | Rôle |
+|---|---|
+| `load_graph_data()` | Lit la table commune, les lemmes, les cinq mesures et DeepWalk. La communauté devient une colonne 0/1 par groupe : son numéro n'est pas une quantité |
+| `evaluate(graphs, pairs)` | Mesure chaque version du graphe, avec chaque modèle de départ, sur chaque pli |
+| `cv_rmse(scores, graphs)` | La RMSE moyenne des 5 plis, pour choisir la taille de DeepWalk |
+| `build_table(…)` | Écrit les deux tableaux de résultats |
+
+**Pas de fuite** : le graphe vient de ListenBrainz et n'utilise jamais la danceability. Doc2Vec, lui, est réappris sur les morceaux d'entraînement de chaque pli.
+
+L'analyse complète est dans [interpretation.md](baseline_vs_graph/interpretation.md).
+
+---
+
+## Script 5 : les prédictions finales (`final_model.py`)
+
+Le meilleur modèle est déjà choisi : la baseline, les 10 variables, Doc2Vec (6 colonnes) et DeepWalk (25 colonnes). Le script l'entraîne sur tout le train, puis prédit les **5 264 chansons du test**.
+
+| Modèle | RMSE | MAE | R² |
+|---|---:|---:|---:|
+| Baseline | 0,1369 | 0,1085 | 0,365 |
+| **Modèle final** | **0,1200** | **0,0959** | **0,512** |
+
+En moyenne, une prédiction s'écarte de 0,096 de la vraie valeur (c'est la MAE).
+
+![Prédictions comparées aux vraies valeurs, et distribution des erreurs](final_model/figures/best_model_diagnostics.png)
+
+**Le modèle est prudent** : il prédit trop haut les chansons très peu dansantes, et trop bas les plus dansantes. On le voit à gauche : le nuage est moins incliné que la ligne rouge, qui serait une prédiction parfaite.
+
+---
+
 ## Fichiers produits
 
 | Dossier | Fichier | Contenu |
@@ -389,8 +444,15 @@ L'analyse complète, avec les hypothèses, les limites et la conclusion, est dan
 | | `summary.csv` (+ image) | **Le grand tableau** : la meilleure version de chaque texte, sans puis avec les 10 variables |
 | | `versions.csv` (+ image) | Toutes les versions essayées, en validation croisée |
 | | `figures/` | `texts_rmse.png` : le grand tableau en image. `tfidf_sizes.png`, `doc2vec_sizes.png`, `bert_lyrics.png` et `bert_biography.png` : l'évolution de chaque texte. `pca_components.png` : le nombre de composantes gardées |
+| `baseline_vs_graph/` | `fold_scores.csv` | Les scores de chaque modèle sur chaque pli, puis sur le test pour les huit modèles |
+| | `summary.csv` (+ image) | Les huit modèles, avec le test |
+| | `versions.csv` (+ image) | Toutes les tailles de DeepWalk, en validation croisée |
+| | `figures/` | `graph_rmse.png` : les huit modèles. `deepwalk_sizes.png` : le choix de la taille |
+| `final_model/` | `predictions.csv` | Une ligne par chanson du test : l'identifiant, le titre, l'artiste, le genre, la vraie danceability (`y_true`), les deux prédictions et l'erreur (vraie valeur - modèle final) |
+| | `scores.csv` (+ image) | La RMSE, la MAE et le R² des deux modèles sur le test |
+| | `figures/` | `best_model_diagnostics.png` : les prédictions et les erreurs |
 
-Les deux fichiers `interpretation.md` sont écrits à la main à partir de ces tableaux.
+Les trois fichiers `interpretation.md` sont écrits à la main à partir de ces tableaux.
 
 ---
 
@@ -402,7 +464,7 @@ Les deux fichiers `interpretation.md` sont écrits à la main à partir de ces t
 |---|---|
 | `config.py` | Les chemins (`COMMON_PATH`, `EXPERIMENTS_DIR`, `BASELINE_DIR`…), le protocole (`RANDOM_STATE`, `TEST_SIZE`, `CV_FOLDS`, `GROUP_COLUMN`, `N_ITER`) et les variables (`TARGET`, `BASELINE_NUMERIC`, `BASELINE_CATEGORICAL`, `LYRICS_FEATURES`) |
 | `models.py` | `make_preprocessing`, `dummy`, `random_forest`, `xgboost` |
-| `evaluation.py` | `load_table`, `make_pairs`, `fit_and_score` |
+| `evaluation.py` | `load_table`, `make_pairs`, `train_and_predict`, `fit_and_score` |
 | `files.py` | `check_file` (vérifie qu'un fichier existe, et dit sinon quel script lancer), `save_table` (affiche un tableau, puis l'enregistre en CSV et en image) |
 | `display.py` | `print_part`, `print_section`, `print_table` |
 | `viz.py` | `plot_model_comparison`, `plot_best_model_diagnostics` (baseline), `plot_enriched_models`, `plot_feature_gains` (10 variables), `plot_texts_rmse`, `plot_pca_components` (textes) |

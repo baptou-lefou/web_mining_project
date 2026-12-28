@@ -25,10 +25,14 @@ STEPS = {
     "lyrics_doc2vec": "p6_text_mining/lyrics_doc2vec.py",
     "bert_vectors": "p6_text_mining/bert_vectors.py",
     "lyrics_bert_finetuned": "p6_text_mining/lyrics_bert_finetuned.py",
-    # partie 7 (link analysis) : à venir
+    "artist_graph": "p7_link_analysis/artist_graph.py",
+    "graph_measures": "p7_link_analysis/graph_measures.py",
+    "deepwalk": "p7_link_analysis/deepwalk.py",
     "baseline": "p8_experiments/baseline.py",
     "baseline_vs_lyrics_features": "p8_experiments/baseline_vs_lyrics_features.py",
     "baseline_vs_texts": "p8_experiments/baseline_vs_texts.py",
+    "baseline_vs_graph": "p8_experiments/baseline_vs_graph.py",
+    "final_model": "p8_experiments/final_model.py",
 }
 
 # Collectes sur le web : plusieurs heures, donc seulement si on les demande par leur nom

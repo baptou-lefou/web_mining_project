@@ -199,18 +199,20 @@ def plot_feature_gains(ranking, fold_scores, out_dir):
 # Axe de la figure des textes. Il ne part pas de 0 : les RMSE vont de 0,123 à 0,136, et leurs barres auraient
 # presque la même longueur. À baisser si un modèle descend sous 0,115.
 RMSE_AXIS = (0.115, 0.139)
-# Axe des figures qui comparent les versions d'un texte : le même partout, pour pouvoir les comparer entre elles
+# Les deux dessins de ces figures : le modèle de départ -> son titre. baseline_vs_graph.py donne les siens
+TEXT_PANELS = {"baseline": "Baseline", "+ 10 var.": "Baseline + 10 variables"}
 
 
-def plot_texts_rmse(summary, out_dir):
+def plot_texts_rmse(summary, out_dir, filename="texts_rmse.png", panels=TEXT_PANELS):
     """RMSE de chaque texte, en validation croisée et sur le test. À gauche : la baseline, sans texte puis
     avec chaque texte. À droite : la même chose avec les 10 variables des paroles.
-    summary : le grand tableau de p8_experiments/baseline_vs_texts.py."""
+    summary : le tableau « summary » de baseline_vs_texts.py, ou de baseline_vs_graph.py (graphe au lieu de texte)."""
     rows = np.arange(len(summary))
-    names = ["sans texte"] + [f"+ {text}" for text in summary["texte ajouté"][1:]]
+    added = summary.iloc[:, 0]   # la 1re colonne : ce qui est ajouté au modèle
+    names = [added[0]] + [f"+ {text}" for text in added[1:]]
 
     fig, axes = plt.subplots(1, 2, sharex=True, sharey=True, figsize=(14, 1 + 0.6 * len(summary)))
-    for ax, model, title in [(axes[0], "baseline", "Baseline"), (axes[1], "+ 10 var.", "Baseline + 10 variables")]:
+    for ax, (model, title) in zip(axes, panels.items()):
         for score, label, color, shift in [("RMSE CV", "en CV", BLUE, -0.2), ("RMSE test", "sur le test", GREY, 0.2)]:
             bars = ax.barh(rows + shift, summary[f"{model} : {score}"], height=0.38, color=color, label=f"RMSE {label}")
             ax.bar_label(bars, fmt="%.4f", padding=3, fontsize=9,
@@ -228,15 +230,16 @@ def plot_texts_rmse(summary, out_dir):
     # Titre et légende au-dessus du graphique : ils ne cachent aucune barre
     fig.legend(handles=[*axes[0].containers, *axes[0].lines], loc="lower center", bbox_to_anchor=(0.5, 1), ncols=4,
                frameon=False, title="RMSE de chaque modèle (plus la barre est courte, mieux c'est)", title_fontsize=13)
-    _save(fig, out_dir, "texts_rmse.png")
+    _save(fig, out_dir, filename)
 
 
-def plot_versions(rmse, reference, best, title, filename, out_dir, apart=None):
+def plot_versions(rmse, reference, best, title, filename, out_dir, apart=None, panels=TEXT_PANELS, kind="texte"):
     """La RMSE de chaque version d'un même texte, de la plus grande à la plus petite. À gauche : ajoutée à la
     baseline. À droite : ajoutée à la baseline + les 10 variables.
     rmse : une ligne par version, une colonne par modèle. reference : la même chose, sans texte.
     best : la version gardée, marquée par un gros point.
-    apart : un autre modèle (le BERT fine-tuné), en rouge et sans ligne : ce n'est pas une version réduite."""
+    apart : un autre modèle (le BERT fine-tuné), en rouge et sans ligne : ce n'est pas une version réduite.
+    kind : « texte », ou « graphe » pour DeepWalk."""
     points = rmse if apart is None else pd.concat([rmse, apart])
     kept = list(points.index).index(best)
     # Le nom court de chaque version : ce qui est entre parenthèses, « Doc2Vec (12 colonnes) » -> « 12 colonnes »
@@ -248,11 +251,11 @@ def plot_versions(rmse, reference, best, title, filename, out_dir, apart=None):
     low, high = min(gaps.min().min(), 0) - 0.0012, max(gaps.max().max(), 0) + 0.0012
 
     fig, axes = plt.subplots(1, 2, figsize=(14, 5.5))
-    for ax, model, name in [(axes[0], "baseline", "Baseline"), (axes[1], "+ 10 var.", "Baseline + 10 variables")]:
+    for ax, (model, name) in zip(axes, panels.items()):
         without_text = reference[model].iloc[0]
-        ax.axhline(without_text, color="black", ls="--", lw=1.3, label="sans texte")
+        ax.axhline(without_text, color="black", ls="--", lw=1.3, label=f"sans {kind}")
         ax.text(1.01, without_text, f"{without_text:.4f}", transform=ax.get_yaxis_transform(), va="center")   # au bout du trait
-        ax.plot(range(len(rmse)), rmse[model], "o-", color=BLUE, lw=2, ms=6, label="avec le texte")
+        ax.plot(range(len(rmse)), rmse[model], "o-", color=BLUE, lw=2, ms=6, label=f"avec le {kind}")
         ax.plot(kept, rmse.loc[best, model], "o", color=BLUE, ms=12, label="version gardée")
         if apart is not None:
             ax.plot(len(rmse), apart[model].iloc[0], "D", color=RED, ms=9, label=apart.index[0])
@@ -267,14 +270,14 @@ def plot_versions(rmse, reference, best, title, filename, out_dir, apart=None):
         ax.set_ylim(without_text + low, without_text + high)
         ax.yaxis.set_major_locator(MultipleLocator(0.001))   # une graduation tous les 0,001
         ax.yaxis.set_major_formatter("{x:.3f}")
-        ax.set_xlabel("Version du texte")
+        ax.set_xlabel(f"Version du {kind}")
         ax.set_ylabel("RMSE en validation croisée")
         ax.grid(axis="y", color="#e2e8f0", lw=0.8)
         ax.set_axisbelow(True)   # le quadrillage passe derrière la courbe
 
     # Titre et légende au-dessus des graphiques : ils ne cachent aucun point
     fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", bbox_to_anchor=(0.5, 1), ncols=4, frameon=False,
-               title=f"{title} : RMSE selon la version du texte", title_fontsize=14)
+               title=f"{title} : RMSE selon la version du {kind}", title_fontsize=14)
     _save(fig, out_dir, filename)
 
 
