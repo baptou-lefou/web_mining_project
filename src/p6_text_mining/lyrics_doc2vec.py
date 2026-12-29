@@ -44,7 +44,8 @@ PART_TITLE = "PARTIE 6 : DOC2VEC DES PAROLES"
 # Pourquoi ces réglages ?
 #   - PV-DBOW (dm=0) plutôt que PV-DM (dm=1, la version par défaut de gensim) : PV-DM devine un
 #     mot à partir de ses voisins. Or on a retiré les mots vides : les voisins d'un mot ne sont
-#     plus les vrais. PV-DBOW n'utilise que le vecteur de la chanson, sans l'ordre des mots ;
+#     plus les vrais. PV-DBOW n'utilise que le vecteur de la chanson, sans l'ordre des mots.
+#     p8_experiments/baseline_vs_texts.py compare les deux : PV-DBOW fait moins d'erreur ;
 #   - 100 colonnes (config.DOC2VEC_SIZE) : la valeur par défaut de gensim. C'est un point de départ :
 #     p8_experiments/baseline_vs_texts.py mesure si un vecteur plus court fait mieux ;
 #   - 20 lectures : le train est petit pour un réseau de neurones, donc le modèle relit les textes
@@ -64,13 +65,13 @@ def fixed_hash(text):
 doc2vec.pseudorandom_weak_vector = partial(doc2vec.pseudorandom_weak_vector, hashfxn=fixed_hash)
 
 
-def learn_doc2vec(train_texts, vector_size=config.DOC2VEC_SIZE):
+def learn_doc2vec(train_texts, vector_size=config.DOC2VEC_SIZE, dm=0):
     """Apprend le modèle Doc2Vec sur les textes du train, avec des vecteurs de `vector_size` colonnes."""
     # Chaque chanson devient un TaggedDocument : sa liste de mots + un numéro (comme dans le cours)
     documents = [TaggedDocument(words=text.split(), tags=[i]) for i, text in enumerate(train_texts)]
     return Doc2Vec(
         documents,
-        dm=0,                               # version PV-DBOW (dm=1 : PV-DM)
+        dm=dm,                              # 0 : version PV-DBOW, la nôtre. 1 : PV-DM
         vector_size=vector_size,            # nombre de colonnes du vecteur
         min_count=MIN_DF,                   # ignore les mots vus moins de 5 fois dans le train
         epochs=EPOCHS,

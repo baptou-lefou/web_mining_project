@@ -16,8 +16,8 @@ La variable cible est `danceability`. Les autres variables audio calculées par 
 | 2. Nettoyage | Supprimer les observations manquantes, les durées aberrantes et les doublons ; identifier l'artiste principal. | Réalisé |
 | 3. Scraping | Collecter les paroles (LRCLIB), l'identité des artistes et les artistes similaires (ListenBrainz), puis leurs pages Wikipédia, trouvées grâce à Wikidata. | Réalisé |
 | 4. Jeu commun | Garder les 26 319 morceaux présents dans toutes les sources et fixer le découpage train / test. | Réalisé |
-| 5. Variables | Calculer des métriques directement sur les données collectées (paroles : volume, répétition, sentiment, rythme…). | Paroles réalisées |
-| 6. Text Mining | Préparer les textes, puis les transformer en variables explicatives (paroles, biographies Wikipédia). | Paroles : prétraitement, TF-IDF, Doc2Vec, BERT et BERT fine-tuné réalisés. Biographies : BERT réalisé |
+| 5. Variables | Calculer des métriques directement sur les données collectées (paroles : volume, répétition, sentiment, rythme…). | Réalisé |
+| 6. Text Mining | Préparer les textes, puis les transformer en variables explicatives (paroles, biographies Wikipédia). | Réalisé : TF-IDF, Doc2Vec, BERT et BERT fine-tuné |
 | 7. Link Analysis | Relier les artistes qui se ressemblent dans un graphe, calculer la place de chacun (in-degree, PageRank, betweenness, closeness, communautés), puis apprendre un vecteur par artiste avec DeepWalk. | Réalisé : [le graphe et ses mesures](results/7_link_analysis/README.md) |
 | 8. Expériences | Entraîner la baseline (durée, genre Spotify, caractère explicite), puis lui comparer les modèles enrichis selon le même protocole, et prédire enfin les chansons du test avec le meilleur modèle. | Réalisé pour les paroles, les biographies et le graphe : [tous les résultats](results/8_experiments/README.md) |
 
@@ -66,17 +66,20 @@ Les résultats et paramètres sont enregistrés dans `results/8_experiments/base
 
 Chaque site est interrogé avec des pauses entre les requêtes, et une collecte interrompue reprend où elle en était. Le détail est dans le [README de la partie 3](results/3_scraping/README.md).
 
-Les données sont partagées sur Git, sauf les pages Wikipédia entières (278 Mo, trop lourd pour GitHub). Les adresses des pages sont conservées dans `artists_wikipedia.csv`, pour citer les textes.
+Les données sont partagées sur Git ([liste des fichiers](data/README.md)), sauf les pages Wikipédia entières (278 Mo, trop lourd pour GitHub). Les adresses des pages sont conservées dans `artists_wikipedia.csv`, pour citer les textes.
 
-## 6. Exploitation et hypothèses à tester
+## 6. Résultats
 
-Les informations Wikipédia peuvent apporter un contexte musical complémentaire au genre Spotify : sous-genres, période d'activité, instruments.
+Chaque groupe de variables est ajouté à la baseline, avec le même algorithme, les mêmes réglages, les mêmes plis et le même test. Le modèle est choisi sur la validation croisée (CV), jamais sur le test.
 
-Le Link Analysis s'appuie sur les artistes similaires de ListenBrainz (voir le [README de la partie 7](results/7_link_analysis/README.md)). L'in-degree, le PageRank et les autres mesures aident la baseline, mais n'ajoutent rien aux paroles. DeepWalk, lui, améliore le meilleur modèle : sa RMSE passe de 0,1233 à 0,1213 en validation croisée.
+| Variables du modèle | RMSE en CV | RMSE sur le test | R² sur le test |
+|---|---:|---:|---:|
+| Baseline (durée, genre, contenu explicite) | 0,1326 | 0,1369 | 0,365 |
+| + 10 variables des paroles | 0,1250 | 0,1256 | 0,465 |
+| + Doc2Vec (6 colonnes) | 0,1233 | 0,1234 | 0,484 |
+| **+ DeepWalk (25 colonnes) : le modèle final** | **0,1213** | **0,1200** | **0,512** |
 
-Expériences proposées : baseline seule, baseline + métadonnées Wikipédia, baseline + texte, baseline + réseau, puis combinaison des enrichissements. Les expériences devront conserver la même population de test et la même séparation groupée ; les données manquantes seront gérées explicitement. Les transformations apprises (vocabulaire, imputations, etc.) seront ajustées uniquement sur le train de chaque pli. Le périmètre de construction du graphe devra être explicité pour éviter de confondre une évaluation inductive avec une évaluation transductive.
-
-Les deux premières expériences Wikipédia (métadonnées et biographies) ont été retirées : elles portaient sur l'ancienne population de 81 186 morceaux. Leur code et leurs résultats restent dans l'historique Git. Les biographies sont maintenant analysées avec BERT sur le jeu commun : voir [le text mining des biographies](results/6_text_mining/biographies/README.md).
+Sur le test, le modèle final fait **12 % d'erreur en moins** que la baseline. Les biographies Wikipédia n'améliorent pas la prédiction. Tous les essais sont dans le [README de la partie 8](results/8_experiments/README.md).
 
 ## 7. Reproduire le projet
 
@@ -84,9 +87,11 @@ Depuis la racine du dépôt, avec Git et `uv` installés :
 
 ```bash
 uv sync
-uv run python src/main.py          # toutes les étapes, sauf les collectes
+uv run python src/main.py          # toutes les étapes, sauf les collectes : environ 40 min
 uv run python src/main.py clean    # une seule étape
 ```
+
+Trois calculs longs ne sont pas refaits, car leurs résultats sont dans le dépôt : les vecteurs de BERT, son fine-tuning (environ 2 h sur une carte graphique de 6 Go) et les scores des textes (environ 40 min). Pour les refaire, il faut d'abord supprimer `lyrics_bert.parquet`, `biographies_bert.parquet` et `lyrics_bert_finetuned.parquet` dans `data/6_text_mining/`, et `fold_scores.csv` dans `results/8_experiments/baseline_vs_texts/`.
 
 Les collectes sur le web se lancent à part, dans cet ordre :
 
@@ -137,3 +142,7 @@ Les fichiers de `data/` utilisent deux formats, selon ce qu'ils contiennent :
 - **On ne perd rien en lisibilité** : des paroles sur plusieurs lignes, ou 1 000 colonnes de nombres, ne se lisent pas à l'œil dans un CSV.
 
 Les expériences réalisées sont documentées dans le [README de la partie 8](results/8_experiments/README.md).
+
+## 9. Licence
+
+La licence MIT ([LICENSE](LICENSE)) ne couvre que le code. Les paroles et les textes de Wikipédia appartiennent à leurs auteurs : voir le [README des données](data/README.md).

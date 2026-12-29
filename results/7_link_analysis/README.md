@@ -21,7 +21,7 @@
 | **Un nœud** | Un artiste du jeu commun | Chaque chanson recevra les mesures de son artiste |
 | **Une flèche A → B** | B est l'un des 20 artistes les plus proches de A, selon ListenBrainz | Deux artistes sont proches quand les mêmes personnes les écoutent |
 | **20 liens par artiste** | ListenBrainz en donne jusqu'à 100 | Pour ne pas saturer le graphe : 89 777 liens au lieu de 251 909 |
-| **Graphe orienté** | Les flèches ont un sens | A peut être relié à B sans que B soit relié à A |
+| **Graphe orienté** | Les flèches ont un sens | Le score est le même dans les deux sens, mais B peut être dans les 20 de A sans que A soit dans les 20 de B : c'est le cas de 71 377 flèches (80 %) |
 
 **Un exemple** : Slayer → Metallica, Megadeth, Iron Maiden, Pantera, Black Sabbath, Judas Priest… (20 flèches).
 
@@ -184,7 +184,7 @@ Dans les deux, la couleur montre la communauté et la taille montre le PageRank.
 | `gephi/graph_visualisation_145.gephi` | Le même projet, avec seulement les 145 artistes les plus reliés |
 | `gephi/artist_graph_full.png` | L'image du graphe complet |
 | `gephi/artist_graph_top145.pdf` et `.png` | L'image des 145 artistes, avec les noms |
-| `links_choice.csv` (+ image) | Le nombre de liens avant et après la limite de 20 |
+| `links_choice.csv` (+ image) | Le nombre de liens avant et après la limite de 20, et combien ne vont que dans un sens |
 | `graph_summary.csv` (+ image) | La description du graphe |
 | `top_artists.csv` (+ image) | Les 10 premiers artistes de chaque mesure, avec leur valeur |
 | `communities.csv` (+ image) | Les 18 communautés : taille, artistes au plus grand in-degree, genres et danceability moyenne |

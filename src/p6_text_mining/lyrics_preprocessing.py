@@ -31,7 +31,7 @@ Outils repris du cours (exercices 6 à 9 de mlsmm2153) : nltk pour les tokens,
 les mots vides et la lemmatisation.
 
 Un document = les paroles d'un morceau chanté. Les instrumentaux n'ont pas de texte :
-ils restent dans le dataset, avec un texte vide (vecteur TF-IDF à zéro).
+ils restent dans le dataset, avec un texte vide (vecteur TF-IDF vide).
 
 Corpus : les morceaux présents dans toutes les sources, avec le découpage train / test de
 la table commune (groupé par artiste). Tout ce qui apprend sur le corpus (vocabulaire,

@@ -87,12 +87,16 @@ def load_sources():
 def keep_common_tracks(tracks, lyrics, lb_artists, lb_tracks, wikipedia, log):
     """Garde les morceaux présents partout, puis joint les colonnes de chaque source."""
     df = log_step(log, "0. Table nettoyée", tracks, tracks, "point de départ (partie 2)")
+    log[-1].append(df[config.TARGET].mean())   # la danceability moyenne des morceaux gardés
     df = log_step(log, "1. Paroles", df, df[df["track_id"].isin(lyrics["track_id"])],
                   "paroles anglaises, ou morceau instrumental")
+    log[-1].append(df[config.TARGET].mean())
     df = log_step(log, "2. ListenBrainz", df, df[df["main_artist"].isin(lb_artists["main_artist"])],
                   "artiste principal identifié")
+    log[-1].append(df[config.TARGET].mean())
     df = log_step(log, "3. Wikipédia", df, df[df["main_artist"].isin(wikipedia["main_artist"])],
                   "page de l'artiste principal trouvée")
+    log[-1].append(df[config.TARGET].mean())
 
     # validate : erreur si une clé est en double dans une source (la jointure ajouterait des lignes)
     n_tracks = len(df)
@@ -182,7 +186,7 @@ def build_common_dataset():
     df = keep_common_tracks(*load_sources(), log)
     df = add_split(df)
 
-    report = pd.DataFrame(log, columns=["étape", "lignes retirées", "lignes restantes", "motif"])
+    report = pd.DataFrame(log, columns=["étape", "lignes retirées", "lignes restantes", "motif", "danceability moyenne"])
     save_table(report, "Journal : morceaux retirés par chaque source", config.COMMON_DIR, "common_log")
 
     print_section("Découpage")

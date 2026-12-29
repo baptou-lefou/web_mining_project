@@ -81,7 +81,7 @@ N'y sont pas, et se rejoignent si besoin :
 | Fichier | Contenu |
 |---|---|
 | `data/4_common_dataset/common_dataset.csv` | **La table commune** : 26 319 morceaux, 29 colonnes, avec le découpage `split` |
-| `common_log.csv` / `.png` | Le journal : morceaux retirés par chaque source |
+| `common_log.csv` / `.png` | Le journal : morceaux retirés par chaque source, et danceability moyenne de ceux qui restent |
 | `split_summary.csv` / `.png` | Le train et le test : morceaux, artistes, danceability moyenne, artistes crédités en commun |
 | `columns_check.csv` / `.png` | Chaque colonne : source, type, nombre de valeurs différentes, part de cases vides |
 

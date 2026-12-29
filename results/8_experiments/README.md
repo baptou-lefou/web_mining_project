@@ -34,7 +34,7 @@ Une ligne = un texte ajouté au modèle. Chaque texte est testé deux fois : ave
 | Texte ajouté | Colonnes | Baseline : RMSE CV | Plis | RMSE test | R² test | + 10 var. : RMSE CV | Plis | RMSE test | R² test |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | sans texte | – | 0,1326 | – | 0,1369 | 0,365 | 0,1250 | – | 0,1256 | 0,465 |
-| TF-IDF (SVD, 6 colonnes) | 6 | 0,1286 | 5 sur 5 | 0,1302 | 0,425 | 0,1247 | 4 sur 5 | 0,1250 | 0,471 |
+| TF-IDF (SVD, 12 colonnes) | 12 | 0,1279 | 5 sur 5 | 0,1300 | 0,427 | 0,1243 | 5 sur 5 | 0,1254 | 0,467 |
 | Doc2Vec (6 colonnes) | 6 | 0,1263 | 5 sur 5 | 0,1263 | 0,459 | **0,1233** | 5 sur 5 | 0,1234 | 0,484 |
 | BERT paroles (PCA 80%) | 106 | 0,1265 | 5 sur 5 | 0,1264 | 0,458 | 0,1249 | 4 sur 5 | 0,1251 | 0,469 |
 | BERT paroles fine-tuné | 1 | **0,1250** | 5 sur 5 | **0,1244** | **0,475** | 0,1235 | 5 sur 5 | **0,1228** | **0,489** |
@@ -59,8 +59,8 @@ La même chose en image. Plus la barre est courte, mieux c'est, et les traits en
 1. **Le meilleur modèle de texte réunit la baseline, les 10 variables et Doc2Vec en 6 colonnes.** C'est lui qui reçoit ensuite le graphe. Sa RMSE est de 0,1233 en CV et de 0,1234 sur le test, où il explique 48 % de la variance, contre 36 % pour la baseline.
 2. **Le BERT fine-tuné est à égalité avec lui.** Avec les 10 variables, il est à 0,1235 en CV, et un peu devant sur le test (0,1228). On choisit sur la CV, jamais sur le test : c'est donc Doc2Vec qu'on garde, mais l'écart est trop petit pour dire que l'un est vraiment meilleur que l'autre.
 3. **Les 10 variables des paroles apportent le plus** : 5,7 % d'erreur en moins à elles seules. Parmi les textes, seul le BERT fine-tuné fait aussi bien sans elles (0,1250 dans les deux cas).
-4. **Le TF-IDF et BERT sans fine-tuning n'apportent presque plus rien** une fois les 10 variables présentes : 0,2 % et 0,1 % d'erreur en moins.
-5. **Peu de colonnes suffisent.** Doc2Vec fait mieux avec 6 colonnes qu'avec 100, et le TF-IDF peut passer de 1 000 mots à 6 colonnes.
+4. **Le TF-IDF et BERT sans fine-tuning apportent très peu** une fois les 10 variables présentes : 0,6 % et 0,1 % d'erreur en moins.
+5. **Peu de colonnes suffisent.** Doc2Vec fait mieux avec 6 colonnes qu'avec 100, et, avec les 10 variables, le TF-IDF fait mieux avec 12 colonnes qu'avec ses 1 000 mots.
 6. **La biographie n'aide pas.** Une fois les 10 variables présentes, elle augmente l'erreur, même après une PCA. C'est aussi le cas quand on l'ajoute à Doc2Vec ou au BERT fine-tuné.
 7. **À lire avec prudence** : une fois les 10 variables présentes, les gains sont petits. Même le meilleur texte ne fait baisser l'erreur que de 1,4 % en CV. Les hyperparamètres sont ceux de la baseline : un nouveau réglage pourrait changer l'ordre de modèles très proches.
 
@@ -94,11 +94,11 @@ Un exemple, avec l'ajout du TF-IDF (ses 1 000 mots) aux 10 variables des paroles
 
 | Pli | Baseline + 10 variables | Baseline + 10 variables + TF-IDF | Le TF-IDF aide ? |
 |---:|---:|---:|---|
-| 1 | 0,1237 | 0,1240 | non |
+| 1 | 0,1237 | 0,1242 | non |
 | 2 | 0,1274 | 0,1278 | non |
-| 3 | 0,1249 | 0,1252 | non |
-| 4 | 0,1243 | 0,1240 | **oui** |
-| 5 | 0,1248 | 0,1250 | non |
+| 3 | 0,1249 | 0,1250 | non |
+| 4 | 0,1243 | 0,1238 | **oui** |
+| 5 | 0,1248 | 0,1253 | non |
 
 Avec le pli 4 seulement, on aurait conclu que le TF-IDF aide. Les 5 plis montrent que non. C'est de là que viennent les « 5 sur 5 » et « 1 sur 5 » des tableaux de résultats.
 
@@ -265,7 +265,7 @@ Chaque version donne **son nom**, **d'où viennent ses colonnes** et **combien o
 | `load_texts()` | Lit le jeu commun, les 10 variables, les mots propres (lemmes) et les vecteurs de BERT |
 | `add_tfidf(train, evaluated)` | Apprend le TF-IDF sur les morceaux d'entraînement, puis ajoute une colonne par mot aux deux tables |
 | `add_svd(train, evaluated, size)` | Apprend le même TF-IDF, puis résume ses 1 000 mots en `size` colonnes avec une SVD |
-| `add_doc2vec(train, evaluated, size)` | Apprend Doc2Vec, avec `size` colonnes |
+| `add_doc2vec(train, evaluated, size, dm=0)` | Apprend Doc2Vec, avec `size` colonnes. `dm=1` : l'autre variante, PV-DM |
 | `reduce_with_pca(train, evaluated, columns, share)` | Réduit un vecteur de BERT avec une PCA, qui garde la part `share` de la variance |
 | `train_and_score(text, sources, fold, train, evaluated)` | Prépare les colonnes d'un texte, puis entraîne et mesure ses deux modèles |
 | `evaluate(scores, text, sources, pairs)` | Recommence sur chaque pli (et sur le test si on le demande), puis enregistre les scores. Ne refait pas ceux qui existent déjà |
@@ -308,14 +308,13 @@ En gras, la version gardée :
 | Version | Baseline : RMSE CV | Plis | + 10 var. : RMSE CV | Plis |
 |---|---:|---:|---:|---:|
 | sans texte | 0,1326 | – | 0,1250 | – |
-| TF-IDF (1 000 mots) | 0,1279 | 5 sur 5 | 0,1252 | 1 sur 5 |
-| TF-IDF (SVD, 100 colonnes) | 0,1287 | 5 sur 5 | 0,1255 | 0 sur 5 |
-| TF-IDF (SVD, 50 colonnes) | 0,1285 | 5 sur 5 | 0,1252 | 2 sur 5 |
-| TF-IDF (SVD, 25 colonnes) | 0,1284 | 5 sur 5 | 0,1251 | 2 sur 5 |
-| TF-IDF (SVD, 12 colonnes) | 0,1284 | 5 sur 5 | 0,1248 | 2 sur 5 |
-| **TF-IDF (SVD, 6 colonnes)** | **0,1286** | **5 sur 5** | **0,1247** | **4 sur 5** |
-| TF-IDF (SVD, 3 colonnes) | 0,1297 | 5 sur 5 | 0,1249 | 3 sur 5 |
-| TF-IDF (SVD, 2 colonnes) | 0,1311 | 5 sur 5 | 0,1250 | 3 sur 5 |
+| TF-IDF (1 000 mots) | 0,1273 | 5 sur 5 | 0,1252 | 1 sur 5 |
+| TF-IDF (SVD, 100 colonnes) | 0,1283 | 5 sur 5 | 0,1257 | 0 sur 5 |
+| TF-IDF (SVD, 50 colonnes) | 0,1278 | 5 sur 5 | 0,1250 | 3 sur 5 |
+| TF-IDF (SVD, 25 colonnes) | 0,1279 | 5 sur 5 | 0,1247 | 3 sur 5 |
+| **TF-IDF (SVD, 12 colonnes)** | **0,1279** | **5 sur 5** | **0,1243** | **5 sur 5** |
+| TF-IDF (SVD, 6 colonnes) | 0,1286 | 5 sur 5 | 0,1246 | 5 sur 5 |
+| TF-IDF (SVD, 3 colonnes) | 0,1297 | 5 sur 5 | 0,1248 | 4 sur 5 |
 | Doc2Vec (100 colonnes) | 0,1280 | 5 sur 5 | 0,1248 | 4 sur 5 |
 | Doc2Vec (50 colonnes) | 0,1270 | 5 sur 5 | 0,1241 | 5 sur 5 |
 | Doc2Vec (25 colonnes) | 0,1265 | 5 sur 5 | 0,1235 | 5 sur 5 |
@@ -323,6 +322,7 @@ En gras, la version gardée :
 | **Doc2Vec (6 colonnes)** | **0,1263** | **5 sur 5** | **0,1233** | **5 sur 5** |
 | Doc2Vec (3 colonnes) | 0,1269 | 5 sur 5 | 0,1237 | 5 sur 5 |
 | Doc2Vec (2 colonnes) | 0,1274 | 5 sur 5 | 0,1238 | 5 sur 5 |
+| Doc2Vec PV-DM (6 colonnes) | 0,1265 | 5 sur 5 | 0,1239 | 5 sur 5 |
 | BERT paroles (256 nombres) | 0,1273 | 5 sur 5 | 0,1257 | 0 sur 5 |
 | BERT paroles (PCA 90%) | 0,1268 | 5 sur 5 | 0,1254 | 2 sur 5 |
 | **BERT paroles (PCA 80%)** | **0,1265** | **5 sur 5** | **0,1249** | **4 sur 5** |
@@ -341,8 +341,8 @@ Dans les quatre figures, le dessin de gauche ajoute le texte à la baseline, cel
 
 ![BERT biographie : RMSE en CV sans puis avec PCA](baseline_vs_texts/figures/bert_biography.png)
 
-- **TF-IDF** : une fois les 10 variables présentes, ses 1 000 mots augmentent l'erreur. Résumés en 6 colonnes, ils la font baisser un peu (−0,2 %).
-- **Doc2Vec** : c'est le texte qui gagne le plus à être court. Avec 6 colonnes au lieu de 100, l'erreur baisse sur les 5 plis.
+- **TF-IDF** : une fois les 10 variables présentes, ses 1 000 mots augmentent l'erreur. Résumés en 12 colonnes, ils la font baisser un peu (−0,6 %).
+- **Doc2Vec** : c'est le texte qui gagne le plus à être court. Avec 6 colonnes au lieu de 100, l'erreur baisse sur les 5 plis. À taille égale, l'autre variante de Doc2Vec, **PV-DM**, fait plus d'erreur que la nôtre, PV-DBOW, sur les 5 plis (0,1239 contre 0,1233).
 - **BERT paroles** : sans PCA, il augmente un peu l'erreur une fois les 10 variables présentes. La PCA à 80 % corrige cela, et le fine-tuning fait nettement mieux.
 - **BERT biographie** : la PCA limite la perte, sans la supprimer.
 
@@ -371,9 +371,9 @@ C'est la PCA du modèle final, apprise sur tout le train. D'un pli à l'autre, l
 
 L'analyse complète, avec les hypothèses, les limites et la conclusion, est dans [interpretation.md](baseline_vs_texts/interpretation.md), écrite à la main : à relire si on relance le script.
 
-**1. Quelle version garder ?** 6 colonnes pour le TF-IDF et pour Doc2Vec, et une PCA à 80 % pour BERT, sur les paroles comme sur les biographies.
+**1. Quelle version garder ?** 12 colonnes pour le TF-IDF, 6 pour Doc2Vec, et une PCA à 80 % pour BERT, sur les paroles comme sur les biographies.
 
-**2. Quelle méthode résume le mieux les paroles ?** Sans les 10 variables, le BERT fine-tuné. Avec elles, Doc2Vec et le BERT fine-tuné sont à égalité : ils font baisser l'erreur de 1,4 % et de 1,3 %. Le TF-IDF et BERT ne gagnent que 0,2 % et 0,1 %.
+**2. Quelle méthode résume le mieux les paroles ?** Sans les 10 variables, le BERT fine-tuné. Avec elles, Doc2Vec et le BERT fine-tuné sont à égalité : ils font baisser l'erreur de 1,4 % et de 1,3 %. Le TF-IDF et BERT ne gagnent que 0,6 % et 0,1 %.
 
 **3. La biographie aide-t-elle ?** Non. Même réduite par une PCA, elle augmente l'erreur de 2,1 % en plus des 10 variables. C'est pareil quand les paroles sont déjà représentées par Doc2Vec (+2,0 %) ou par le BERT fine-tuné (+1,6 %).
 
@@ -429,6 +429,17 @@ En moyenne, une prédiction s'écarte de 0,096 de la vraie valeur (c'est la MAE)
 
 **Le modèle est prudent** : il prédit trop haut les chansons très peu dansantes, et trop bas les plus dansantes. On le voit à gauche : le nuage est moins incliné que la ligne rouge, qui serait une prédiction parfaite.
 
+### Où le modèle final progresse-t-il ?
+
+| Danceability réelle | Chansons | MAE de la baseline | MAE du modèle final | Baisse |
+|---|---:|---:|---:|---:|
+| Jusqu'à 0,3 | 550 | 0,203 | 0,167 | 18 % |
+| De 0,3 à 0,5 | 1 624 | 0,094 | 0,091 | 3 % |
+| De 0,5 à 0,7 | 2 175 | 0,078 | 0,073 | 6 % |
+| Plus de 0,7 | 915 | 0,149 | 0,115 | 23 % |
+
+**Les données du web aident surtout aux extrêmes** : sur les chansons très peu ou très dansantes, celles que la baseline prédisait le plus mal.
+
 ### Quelles variables comptent le plus ?
 
 **XGBoost le calcule lui-même pendant l'entraînement.** Ses arbres posent des questions comme « le débit dépasse-t-il 90 mots par minute ? ». Chaque question fait baisser l'erreur, et XGBoost note de combien. L'importance d'une variable est **sa part dans toutes ces baisses** : le total fait 100 %.
@@ -474,6 +485,7 @@ Le genre devient une colonne par genre, et un vecteur a plusieurs colonnes : leu
 | | `figures/` | `graph_rmse.png` : les huit modèles. `deepwalk_sizes.png` : le choix de la taille |
 | `final_model/` | `predictions.csv` | Une ligne par chanson du test : l'identifiant, le titre, l'artiste, le genre, la vraie danceability (`y_true`), les deux prédictions et l'erreur (vraie valeur - modèle final) |
 | | `scores.csv` (+ image) | La RMSE, la MAE et le R² des deux modèles sur le test |
+| | `error_by_level.csv` (+ image) | La MAE des deux modèles selon la danceability réelle |
 | | `importance.csv` (+ image) | L'importance de chaque variable dans le modèle final, en % |
 | | `figures/` | `best_model_diagnostics.png` : les prédictions et les erreurs. `variable_importance.png` : les variables, de la plus importante à la moins importante |
 

@@ -92,36 +92,38 @@ Plus un mot est grand, plus il est fréquent. La couleur ne veut rien dire.
 
 ## Script 2 : le TF-IDF
 
-**L'idée** : un mot pèse lourd dans une chanson s'il y est fréquent (TF) et rare dans les autres (IDF). On utilise la version de scikit-learn, un peu différente de celle du cours : voir plus bas.
+**L'idée** : un mot pèse lourd dans une chanson s'il y est fréquent (TF) et rare dans les autres (IDF). C'est la formule de l'exercice 7 du cours : voir plus bas.
 
 | Fonction | Rôle |
 |---|---|
 | `load_lemmas` | Lit les mots propres du script 1 |
 | `justify_max_features` | Produit le tableau et la figure qui justifient les 1 000 mots |
 | `learn_tfidf` | Apprend les 1 000 mots et leurs IDF, sur le train seulement |
-| `save_vectors` | Calcule le vecteur de tous les morceaux et l'enregistre |
+| `compute_tfidf` | Calcule le poids de chaque mot dans chaque chanson |
+| `save_vectors` | Enregistre le vecteur de tous les morceaux |
 
 **Pas de fuite vers le test** : les mots et leurs IDF sont appris sur le train seulement. Dans une validation croisée, l'expérience `baseline_vs_texts.py` rappelle `learn_tfidf` sur la partie entraînement de chaque pli.
 
-**Lignes à zéro** : 2 898 morceaux, soit les 2 892 instrumentaux et 6 morceaux chantés qui n'ont aucun des 1 000 mots.
+**Lignes sans information** : les 2 892 instrumentaux n'ont aucun mot, leurs cases sont donc vides. 6 morceaux chantés ne contiennent aucun des 1 000 mots : ils ont des zéros partout.
 
-### La formule du cours et celle de scikit-learn
+### La formule
 
-Avec N = nombre de chansons, et n = nombre de chansons qui contiennent le mot :
+C'est celle de l'exercice 7 du cours. Le poids d'un mot dans une chanson est le produit de deux nombres :
 
-| | Cours (exercice 7) | Notre code (scikit-learn) |
+| | Calcul | La question |
 |---|---|---|
-| **TF** : le mot est-il fréquent dans la chanson ? | Occurrences ÷ nombre de mots de la chanson (fréquence relative) | Occurrences (fréquence absolue) |
-| **IDF** : le mot est-il rare ailleurs (spécifique) ? | log(N / n) | log((1 + N) / (1 + n)) + 1 |
-| **Score** | TF × IDF | TF × IDF, puis division par la norme L2 du vecteur de la chanson |
-| **Effet de la longueur de la chanson** | Annulé par la division dans le TF | Annulé par la division finale |
-| **Mot présent dans toutes les chansons** | Score de 0 | Petit score, à cause du + 1 |
-| **Score maximum** | **Peut dépasser 1** | **1** |
+| **TF** | Occurrences du mot ÷ nombre de mots de la chanson | Le mot est-il fréquent dans cette chanson ? |
+| **IDF** | ln(nombre de chansons ÷ nombre de chansons qui contiennent le mot) | Le mot est-il rare ailleurs ? |
+| **Poids** | TF × IDF | Le mot est-il typique de cette chanson ? |
 
-- **L'idée est la même** : un score est élevé si le mot est fréquent dans la chanson et rare dans les autres. Dans les deux cas, on raisonne au final en fréquence relative.
-- **Pourquoi le score du cours peut dépasser 1** : le TF ne dépasse jamais 1, mais l'IDF n'a pas de plafond. Il suffit d'un mot rare et très répété dans une chanson.
-- **Pourquoi le nôtre ne le peut pas** : après la division par la norme, les carrés des scores d'une chanson s'additionnent pour donner 1. Un score de 1 veut dire que la chanson ne contient qu'un seul des 1 000 mots.
-- **Pourquoi garder scikit-learn** : c'est l'outil utilisé dans l'exercice 10c du cours, et avoir tous les scores entre 0 et 1 rend les chansons faciles à comparer.
+**Un exemple** : *Just Dance*, de Lady Gaga, compte 251 mots après le prétraitement, et *dance* y revient 35 fois.
+- TF = 35 ÷ 251 = 0,139 ;
+- *dance* apparaît dans 1 374 des 18 678 chansons du train (7,4 %), donc IDF = ln(18 678 ÷ 1 374) = 2,61 ;
+- poids = 0,139 × 2,61 = 0,364. C'est le plus grand poids de cette chanson.
+
+- **Pourquoi diviser par le nombre de mots ?** Le TF est une **fréquence relative**. Un mot répété 35 fois ne compte pas autant dans une chanson de 500 mots que dans une chanson de 251 mots. Sans cette division, les longues chansons auraient de plus grands poids, seulement parce qu'elles sont longues.
+- **Un mot présent dans toutes les chansons aurait un poids de 0**, car ln(1) = 0. Ici, cela n'arrive pas : les mots présents dans plus de la moitié des chansons sont déjà retirés.
+- **Dans le code** : `CountVectorizer` compte les mots, puis `learn_tfidf` calcule l'IDF et `compute_tfidf` fait la division et le produit.
 
 ### Sur quels textes le TF-IDF apprend-il ?
 
@@ -201,7 +203,7 @@ Les deux versions sont donc comparées dans la [partie 8](../../8_experiments/RE
 
 **Le train passe aussi par `infer_vector`** : le modèle garde déjà un vecteur pour chaque texte du train, mais pas pour ceux du test. On recalcule donc tous les vecteurs de la même façon, pour que train et test soient comparables.
 
-**Les instrumentaux ont des cases vides (NaN)**, et non des zéros comme avec le TF-IDF. Pour le TF-IDF, 0 veut dire « le mot est absent », ce qui est vrai. Pour Doc2Vec, 0 est une position comme une autre : ce serait une valeur inventée. XGBoost accepte les cases vides.
+**Les instrumentaux ont des cases vides (NaN)**, comme avec le TF-IDF. Des zéros seraient trompeurs : pour Doc2Vec, 0 est une position comme une autre, ce serait donc une valeur inventée. XGBoost accepte les cases vides.
 
 **Reproductible** : même avec une graine fixe, gensim part d'un point tiré avec la fonction `hash()` de Python, qui change à chaque lancement. Le script la remplace par `fixed_hash` : le relancer redonne les mêmes vecteurs.
 
@@ -216,7 +218,7 @@ Doc2Vec prolonge Word2Vec, qui donne un vecteur par mot. Il en existe deux versi
 
 Attention au nom : PV-D**BOW** ressemble à C**BOW**, mais il correspond à Skip-gram.
 
-**On utilise PV-DBOW**, alors que gensim utilise PV-DM par défaut. L'exercice 8a ne précise pas la version : il utilise donc PV-DM. Mais PV-DM repose sur les mots voisins, et on a retiré les mots vides. Dans « I want to dance with you all night », `dance` et `night` ne se suivent pas : ils ne sont voisins que dans nos lemmes. PV-DBOW ne regarde pas l'ordre des mots, donc il n'a pas ce problème.
+**On utilise PV-DBOW**, alors que gensim utilise PV-DM par défaut. L'exercice 8a ne précise pas la version : il utilise donc PV-DM. Mais PV-DM repose sur les mots voisins, et on a retiré les mots vides. Dans « I want to dance with you all night », `dance` et `night` ne se suivent pas : ils ne sont voisins que dans nos lemmes. PV-DBOW ne regarde pas l'ordre des mots, donc il n'a pas ce problème. La [partie 8](../../8_experiments/README.md) a comparé les deux : à taille égale, PV-DBOW fait moins d'erreur sur les 5 plis.
 
 ### Pourquoi ces réglages ?
 
@@ -436,5 +438,5 @@ Chaque tableau existe en CSV et en image. Le script 3 n'écrit rien ici, seuleme
 - **TF-IDF : les synonymes sont des colonnes sans lien.** « start » et « begin » n'ont rien en commun.
 - **Doc2Vec : les dimensions ne s'interprètent pas**, et le modèle a besoin de beaucoup de textes pour apprendre des vecteurs fiables.
 - **BERT : les dimensions ne s'interprètent pas non plus**, et le modèle a été entraîné sur des textes courants, pas sur des paroles de chansons.
-- **Les instrumentaux se repèrent tout de suite** (zéros avec le TF-IDF, cases vides avec Doc2Vec et les deux BERT) : une partie de ce qu'ils apportent vient de là.
+- **Les instrumentaux se repèrent tout de suite** (leurs cases sont vides) : une partie de ce qu'ils apportent vient de là.
 - **BERT fine-tuné : une petite limite reste en validation croisée, même avec le cross-fitting.** Les BERT qui ont prédit les chansons d'entraînement ont appris, entre autres, sur celles du pli évalué. Le test n'est pas concerné. Pour l'éviter, il faudrait refaire des plis dans chaque pli, donc entraîner beaucoup plus de BERT.

@@ -14,7 +14,8 @@ Besoins :
   1. load_lemmas() : lit les lemmes de chaque morceau ;
   2. justify_max_features() : montre pourquoi on garde 1 000 mots ;
   3. learn_tfidf() : apprend les mots et leurs IDF sur le train ;
-  4. save_vectors() : calcule le vecteur de tous les morceaux et l'enregistre.
+  4. compute_tfidf() : calcule le poids de chaque mot dans chaque chanson ;
+  5. save_vectors() : enregistre le vecteur de tous les morceaux.
 
 Pas de fuite vers le test : les mots et leurs IDF sont appris sur le train seulement, puis
 appliqués à tous les morceaux. Dans une validation croisée, l'expérience
@@ -31,7 +32,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
+from sklearn.feature_extraction.text import CountVectorizer
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))  # dossier src/, pour importer outils et les autres parties
 from outils import config, viz  # noqa: E402
@@ -90,39 +91,40 @@ def justify_max_features(train_texts):
 def learn_tfidf(train_texts):
     """Apprend les mots à garder et leurs IDF, sur les textes du train.
 
-    Formule de scikit-learn, pour un mot m, un texte d et N textes :
-        TF-IDF = (occurrences de m dans d) * (ln((1 + N) / (1 + textes contenant m)) + 1)
-        puis chaque texte est divisé par sa norme L2 (la longueur de son vecteur).
-    Formule du cours (exercice 7) :
-        TF-IDF = (occurrences de m dans d / nombre de mots de d) * ln(N / textes contenant m)
-    L'idée est la même : un mot pèse lourd s'il est fréquent dans le texte et rare ailleurs.
-    Trois différences :
-      - l'IDF est lissé (les deux « 1 + ») : pas de division par zéro ;
-      - on ajoute 1 à l'IDF : un mot présent partout garde un petit poids, au lieu de 0 ;
-      - la norme L2 remplace la division par le nombre de mots. Dans les deux cas, une chanson
-        longue ne pèse pas plus qu'une courte.
-    Conséquence : nos scores restent entre 0 et 1, alors que ceux du cours peuvent dépasser 1
-    (voir le README de la partie 6)."""
-    vectorizer = TfidfVectorizer(token_pattern=WORD, min_df=MIN_DF, max_df=MAX_DF,
-                                 max_features=config.TFIDF_MAX_FEATURES)
-    return vectorizer.fit(train_texts)
+        IDF d'un mot = ln(nombre de textes / nombre de textes qui contiennent ce mot)
+
+    Un mot rare a un grand IDF. Un mot présent dans tous les textes aurait un IDF de 0."""
+    vocabulary = CountVectorizer(token_pattern=WORD, min_df=MIN_DF, max_df=MAX_DF, max_features=config.TFIDF_MAX_FEATURES)
+    counts = vocabulary.fit_transform(train_texts)              # une ligne par texte, une colonne par mot
+    texts_with_word = np.asarray((counts > 0).sum(axis=0))[0]   # dans combien de textes chaque mot apparaît
+    idf = np.log(len(train_texts) / texts_with_word)
+    return vocabulary, idf
 
 
-def save_vectors(df, vectorizer):
-    """Calcule le vecteur de tous les morceaux et enregistre le tableau : track_id + une colonne
-    par mot. Un instrumental n'a pas de texte : sa ligne ne contient que des zéros."""
-    # toarray() : tableau normal, avec tous ses zéros. Sinon, XGBoost prendrait les zéros non
-    # stockés pour des valeurs manquantes (voir make_preprocessing dans outils/models.py)
-    weights = vectorizer.transform(df["lemmas"]).toarray().astype("float32")
+def compute_tfidf(vocabulary, idf, texts):
+    """Le poids de chaque mot dans chaque texte, avec la formule de l'exercice 7 :
+
+        TF-IDF = (occurrences du mot dans le texte / nombre de mots du texte) * IDF du mot
+
+    La parenthèse est la fréquence relative : grâce à cette division, une longue chanson ne pèse pas
+    plus qu'une courte. Un instrumental n'a aucun mot (0 / 0) : ses cases restent vides."""
     # Préfixe tfidf_ : un mot ne peut pas être confondu avec une autre colonne (ex. « explicit »)
-    columns = [f"tfidf_{word}" for word in vectorizer.get_feature_names_out()]
-    vectors = pd.DataFrame(weights, columns=columns)
+    columns = [f"tfidf_{word}" for word in vocabulary.get_feature_names_out()]
+    occurrences = pd.DataFrame(vocabulary.transform(texts).toarray(), columns=columns, index=texts.index)
+    n_words = texts.str.split().str.len()   # nombre de mots de chaque texte
+    return occurrences.div(n_words, axis=0) * idf
+
+
+def save_vectors(df, vocabulary, idf):
+    """Calcule le vecteur de tous les morceaux et enregistre le tableau : track_id + une colonne par mot."""
+    vectors = compute_tfidf(vocabulary, idf, df["lemmas"]).astype("float32")
 
     # Contrôles
+    sung = vectors[df["lemmas"] != ""]
     print(f"\nVecteurs : {vectors.shape[0]} morceaux x {vectors.shape[1]} mots, "
-          f"{(weights > 0).mean():.1%} de valeurs non nulles")
-    only_zeros = (weights == 0).all(axis=1)
-    print(f"Lignes entièrement à zéro : {only_zeros.sum()}, dont {(df['lemmas'] == '').sum()} instrumentaux")
+          f"{(sung > 0).to_numpy().mean():.1%} de valeurs non nulles dans les morceaux chantés")
+    print(f"Lignes vides : {vectors.isna().all(axis=1).sum()}, pour {(df['lemmas'] == '').sum()} instrumentaux")
+    print(f"Morceaux chantés sans aucun des mots gardés : {(sung == 0).all(axis=1).sum()}")
 
     vectors.insert(0, "track_id", df["track_id"])
     vectors.to_parquet(config.LYRICS_TFIDF_PATH, index=False)
@@ -140,5 +142,5 @@ if __name__ == "__main__":
     print(f"TF-IDF appris sur les {len(train_texts)} morceaux chantés du train")
 
     justify_max_features(train_texts)
-    vectorizer = learn_tfidf(train_texts)
-    save_vectors(df, vectorizer)
+    vocabulary, idf = learn_tfidf(train_texts)
+    save_vectors(df, vocabulary, idf)

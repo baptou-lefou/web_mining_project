@@ -13,6 +13,7 @@ est sa part dans toutes ces baisses.
 Sorties dans results/8_experiments/final_model/ :
   predictions.csv   une ligne par chanson du test : la vraie danceability, les deux prédictions et l'erreur
   scores.csv        la RMSE, la MAE et le R² des deux modèles sur le test (+ image)
+  error_by_level.csv   la MAE des deux modèles selon la danceability de la chanson (+ image)
   importance.csv    l'importance de chaque variable dans le modèle final, en % (+ image)
   figures/          best_model_diagnostics : les prédictions comparées aux vraies valeurs
                     variable_importance : les variables, de la plus importante à la moins importante
@@ -34,6 +35,8 @@ from p8_experiments.baseline_vs_texts import add_doc2vec  # noqa: E402
 PART_TITLE = "PARTIE 8 : MODÈLE FINAL"
 OUT_DIR = config.EXPERIMENTS_DIR / "final_model"
 DEEPWALK = "DeepWalk (25 colonnes)"   # la taille choisie par baseline_vs_graph.py
+
+LEVELS = [0, 0.3, 0.5, 0.7, 1]   # niveaux de danceability : jusqu'à 0,3, de 0,3 à 0,5, de 0,5 à 0,7, plus de 0,7
 
 # Nom affiché -> (source, début du nom des colonnes). Le genre a une colonne par genre, et un vecteur en a
 # plusieurs : leurs importances sont additionnées
@@ -70,6 +73,17 @@ def variable_importance(model):
     return pd.DataFrame(rows).sort_values("importance (%)", ascending=False)
 
 
+def error_by_level(predictions):
+    """L'erreur moyenne (MAE) des deux modèles selon la vraie danceability : où le modèle final progresse-t-il ?"""
+    rows = []
+    for level, songs in predictions.groupby(pd.cut(predictions["y_true"], LEVELS)):
+        baseline = mean_absolute_error(songs["y_true"], songs["baseline"])
+        final = mean_absolute_error(songs["y_true"], songs["modèle final"])
+        rows.append({"danceability": f"de {level.left} à {level.right}", "chansons": len(songs), "MAE baseline": baseline,
+                     "MAE modèle final": final, "baisse de la MAE (%)": (baseline - final) / baseline * 100})
+    return pd.DataFrame(rows)
+
+
 # Appel par le fichier lui-même
 if __name__ == "__main__":
     print_part(PART_TITLE)
@@ -95,6 +109,7 @@ if __name__ == "__main__":
     predictions.to_csv(OUT_DIR / "predictions.csv", index=False)
     print(f"{len(predictions)} chansons prédites : predictions.csv")
     save_table(pd.DataFrame(scores), "Le modèle final sur le test", OUT_DIR, "scores", decimals=4)
+    save_table(error_by_level(predictions), "L'erreur moyenne (MAE) selon la danceability de la chanson", OUT_DIR, "error_by_level", decimals=3)
     viz.plot_best_model_diagnostics(predictions, "modèle final", OUT_DIR / "figures")
 
     print_section("Quelles variables comptent le plus ?")

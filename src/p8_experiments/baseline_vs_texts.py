@@ -52,7 +52,7 @@ from outils.display import print_part, print_section  # noqa: E402
 from outils.evaluation import FOLDS, fit_and_score, load_table, make_pairs  # noqa: E402
 from outils.files import check_file, save_table  # noqa: E402
 from p6_text_mining.lyrics_doc2vec import compute_vectors, learn_doc2vec  # noqa: E402
-from p6_text_mining.lyrics_tfidf import learn_tfidf  # noqa: E402
+from p6_text_mining.lyrics_tfidf import compute_tfidf, learn_tfidf  # noqa: E402
 
 PART_TITLE = "PARTIE 8 : BASELINE + TEXTES"
 OUT_DIR = config.EXPERIMENTS_DIR / "baseline_vs_texts"
@@ -90,6 +90,9 @@ VERSIONS = {
 # Le résumé essaie aussi les paroles et la biographie ensemble, avec la meilleure version de chacune
 COMBINATIONS = [("Doc2Vec", "BERT biographie"), ("BERT paroles fine-tuné", "BERT biographie")]
 
+# L'autre variante de Doc2Vec, avec la même taille : elle sert seulement à vérifier que la nôtre fait mieux
+PV_DM = "Doc2Vec PV-DM (6 colonnes)"
+
 # Les deux modèles de chaque texte : leur nom -> les variables ajoutées à la baseline, en plus du texte
 MODELS = {"baseline": [], "+ 10 var.": config.LYRICS_FEATURES}
 FINAL_MODEL = "+ 10 var."   # celui qui décide de la meilleure version
@@ -126,35 +129,34 @@ def load_texts():
 # Les quatre fonctions font la même chose : apprendre sur `train`, ajouter leurs colonnes aux deux tables,
 # puis renvoyer les tables et le nom des nouvelles colonnes.
 def add_tfidf(train, evaluated):
-    """Ajoute une colonne tfidf_<mot> par mot. Un instrumental a des zéros partout : il n'a aucun mot."""
-    vectorizer = learn_tfidf(train.loc[train["lemmas"] != "", "lemmas"])
-    columns = [f"tfidf_{word}" for word in vectorizer.get_feature_names_out()]
+    """Ajoute une colonne tfidf_<mot> par mot. Un instrumental a des cases vides."""
+    vocabulary, idf = learn_tfidf(train.loc[train["lemmas"] != "", "lemmas"])
 
     tables = []
     for df in [train, evaluated]:
-        weights = vectorizer.transform(df["lemmas"]).toarray()
-        tables.append(df.join(pd.DataFrame(weights, columns=columns, index=df.index)))
-    return tables[0], tables[1], columns
+        weights = compute_tfidf(vocabulary, idf, df["lemmas"])
+        tables.append(df.join(weights))
+    return tables[0], tables[1], list(weights.columns)
 
 
 def add_svd(train, evaluated, size):
     """Résume les 1 000 mots du TF-IDF en `size` colonnes, avec une SVD (aussi appelée LSA) : les mots qui
-    apparaissent dans les mêmes chansons sont regroupés. Un instrumental garde des zéros partout."""
-    texts = train.loc[train["lemmas"] != "", "lemmas"]
-    vectorizer = learn_tfidf(texts)
-    svd = TruncatedSVD(n_components=size, random_state=config.RANDOM_STATE).fit(vectorizer.transform(texts))
+    apparaissent dans les mêmes chansons sont regroupés. Un instrumental a des cases vides."""
+    train, evaluated, words = add_tfidf(train, evaluated)
+    svd = TruncatedSVD(n_components=size, random_state=config.RANDOM_STATE).fit(train[words].dropna())
     columns = [f"svd_{i}" for i in range(size)]
 
     tables = []
     for df in [train, evaluated]:
-        reduced = svd.transform(vectorizer.transform(df["lemmas"]))
-        tables.append(df.join(pd.DataFrame(reduced, columns=columns, index=df.index)))
+        sung = df[df["lemmas"] != ""]
+        reduced = pd.DataFrame(svd.transform(sung[words]), columns=columns, index=sung.index)
+        tables.append(df.drop(columns=words).join(reduced))
     return tables[0], tables[1], columns
 
 
-def add_doc2vec(train, evaluated, size):
+def add_doc2vec(train, evaluated, size, dm=0):
     """Ajoute `size` colonnes doc2vec_<n>. Un instrumental a des cases vides."""
-    model = learn_doc2vec(train.loc[train["lemmas"] != "", "lemmas"], size)
+    model = learn_doc2vec(train.loc[train["lemmas"] != "", "lemmas"], size, dm)
     columns = [f"doc2vec_{i}" for i in range(size)]
 
     tables = []
@@ -193,6 +195,8 @@ def train_and_score(text, sources, fold, train, evaluated):
             train, evaluated, columns = add_svd(train, evaluated, size)
         elif source == "doc2vec":
             train, evaluated, columns = add_doc2vec(train, evaluated, size)
+        elif source == "doc2vec_dm":
+            train, evaluated, columns = add_doc2vec(train, evaluated, size, dm=1)
         else:
             columns = SAVED_COLUMNS[source]
             if size is not None:   # BERT : la part de la variance à garder
@@ -213,8 +217,8 @@ def evaluate(scores, text, sources, pairs):
         print(f"{text} : déjà fait")
         return scores
 
-    # 6 calculs à la fois. Seulement 3 pour le TF-IDF complet : ses 1 000 colonnes satureraient la mémoire
-    n_jobs = 3 if ("tfidf", None) in sources else 6
+    # 6 calculs à la fois. Seulement 3 pour le TF-IDF : ses 1 000 colonnes satureraient la mémoire
+    n_jobs = 3 if text.startswith("TF-IDF") else 6
     results = Parallel(n_jobs=n_jobs)(delayed(train_and_score)(text, sources, fold, *pair) for fold, pair in missing.items())
     scores = pd.concat([scores, *[pd.DataFrame(rows) for rows in results]], ignore_index=True)
     scores.to_csv(SCORES_PATH, index=False)
@@ -274,6 +278,7 @@ def build_table(scores, texts, with_test):
         folds = scores[(scores["model"] == model) & (scores["fold"] != "test")]
         folds = folds.pivot(index="text", columns="fold", values="rmse").loc[list(texts)]
         table[f"{model} : RMSE CV"] = folds.mean(axis=1)
+        table[f"{model} : écart-type"] = folds.std(axis=1)   # de combien la RMSE change d'un pli à l'autre
         table[f"{model} : plis"] = [f"{n} sur 5" for n in (folds < folds.loc["sans texte"]).sum(axis=1)]
         table.loc["sans texte", f"{model} : plis"] = "–"   # rien à comparer : c'est la référence
         if with_test:
@@ -317,6 +322,7 @@ if __name__ == "__main__":
     print_section("Les versions de chaque texte (validation croisée)")
     scores = evaluate(scores, "sans texte", [], folds)
     scores = evaluate_versions(scores, folds)
+    scores = evaluate(scores, PV_DM, [("doc2vec_dm", 6)], folds)
 
     print_section("La meilleure version de chaque texte (validation croisée et test)")
     best, texts = choose_texts(scores)
@@ -325,7 +331,7 @@ if __name__ == "__main__":
 
     print_section("Résultats")
     measured = [text for versions in VERSIONS.values() for text in cv_rmse(scores, versions).index]
-    save_table(build_table(scores, ["sans texte"] + measured, with_test=False),
+    save_table(build_table(scores, ["sans texte"] + measured + [PV_DM], with_test=False),
                "Toutes les versions essayées (RMSE : plus bas = mieux)", OUT_DIR, "versions", decimals=4)
     summary = build_table(scores, list(texts), with_test=True)
     save_table(summary, "Ce que chaque texte apporte, dans sa meilleure version (RMSE : plus bas = mieux)", OUT_DIR,

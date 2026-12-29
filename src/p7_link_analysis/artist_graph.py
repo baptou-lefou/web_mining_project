@@ -50,11 +50,15 @@ def choose_links(songs):
 def describe_limit(all_links, links):
     """Étape 2 : ce que change la limite de 20 liens par artiste."""
     per_artist = all_links.groupby("artist_mbid").size()   # nombre de liens de chaque artiste, avant la limite
+    # Le score est le même dans les deux sens. Mais B peut être dans les 20 de A sans que A soit dans les 20 de B
+    pairs = set(zip(links["artist_mbid"], links["similar_mbid"]))
+    one_way = sum((b, a) not in pairs for a, b in pairs)
     table = pd.DataFrame([
         ("Liens entre deux artistes du jeu commun", len(all_links)),
         ("Liens par artiste (médiane)", per_artist.median()),
         ("Liens par artiste (maximum)", per_artist.max()),
         (f"Liens gardés ({LINKS_PER_ARTIST} par artiste au maximum)", len(links)),
+        ("Liens gardés dans un seul sens", one_way),
         (f"Artistes qui gardent {LINKS_PER_ARTIST} liens", (per_artist >= LINKS_PER_ARTIST).sum()),
         (f"Artistes qui en ont moins de {LINKS_PER_ARTIST}", (per_artist < LINKS_PER_ARTIST).sum()),
     ], columns=["mesure", "valeur"])
