@@ -1,12 +1,12 @@
 """Partie 7, script 3 sur 3 : DeepWalk (graphe -> un petit vecteur par artiste).
 
 Rôle : résumer la place de chaque artiste dans le graphe (cours 4b ; Perozzi, Al-Rfou et Skiena, 2014).
-  - On se promène au hasard dans le graphe, en suivant les flèches : Slayer -> Metallica -> Megadeth...
+  - On se promène au hasard dans le graphe, en suivant les liens : Slayer -> Metallica -> Megadeth...
   - Chaque promenade ressemble à une phrase, dont les mots sont des artistes.
   - Word2Vec apprend un vecteur par « mot ». Deux artistes qui reviennent dans les mêmes promenades ont
     donc des vecteurs proches. C'est la même famille de modèles que Doc2Vec (partie 6).
 
-Lancement : uv run python src/p7_link_analysis/deepwalk.py   (environ 3 minutes)
+Lancement : uv run python src/p7_link_analysis/deepwalk.py   (environ 5 minutes)
 Besoin : le graphe (p7_link_analysis/artist_graph.py).
 
 Étapes :
@@ -17,7 +17,7 @@ Besoin : le graphe (p7_link_analysis/artist_graph.py).
 La danceability n'est jamais lue : il n'y a donc aucune fuite vers le test, et les vecteurs sont calculés
 une seule fois, sans les réapprendre dans chaque pli.
 
-Sorties : data/7_link_analysis/artist_deepwalk.parquet (artist_mbid + les colonnes deepwalk25_0, deepwalk25_1...),
+Sorties : data/7_link_analysis/artist_deepwalk.parquet (artist_mbid + les colonnes deepwalk6_0, deepwalk6_1...),
           results/7_link_analysis/deepwalk_nearest (tableau)
 """
 import random
@@ -44,20 +44,20 @@ WINDOW = 5              # Word2Vec regarde les 5 artistes avant et les 5 après
 SIZES = [100, 50, 25, 12, 6, 3]
 
 EXAMPLES = ["Slayer", "Radiohead", "Taylor Swift", "Daft Punk", "Eminem"]   # pour le contrôle
-EXAMPLES_SIZE = 25
+EXAMPLES_SIZE = 6   # la taille choisie par baseline_vs_graph.py
 
 
 def make_walks(graph):
     """Étape 1 : les promenades. Chacune est une liste d'artistes."""
     generator = random.Random(config.RANDOM_STATE)   # graine fixe : mêmes promenades à chaque lancement
-    similar = {artist: list(graph.successors(artist)) for artist in sorted(graph.nodes)}   # jamais vide ici
+    similar = {artist: list(graph.neighbors(artist)) for artist in sorted(graph.nodes)}   # jamais vide ici
 
     walks = []
     for _ in range(WALKS_PER_ARTIST):
         for artist in similar:
             walk = [artist]
             while len(walk) < WALK_LENGTH:
-                walk.append(generator.choice(similar[walk[-1]]))   # une flèche au hasard
+                walk.append(generator.choice(similar[walk[-1]]))   # un voisin au hasard
             walks.append(walk)
     return walks
 

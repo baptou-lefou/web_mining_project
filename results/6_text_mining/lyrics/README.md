@@ -51,7 +51,7 @@ Le prétraitement est séparé parce qu'il sert au TF-IDF et à Doc2Vec : on peu
 | – | `justify_extra_stopwords` | Compte les chansons qui contiennent les 3 mots vides ajoutés. Ne change rien | – |
 | 2d | `lemmatize_documents` | Ramène chaque mot à sa forme de base (« dancing » → « dance ») avec WordNet | 36 463 |
 | 2e | `justify_frequency` | Choisit les seuils de fréquence, réutilisés par le script 2 (et le minimum de 5 par le script 3) | 9 877 |
-| 3 | `show_frequent_words` | Compare les mots les plus fréquents avant et après, et dessine le nuage. Ne change rien | – |
+| 3 | `show_frequent_words` | Compare les mots les plus fréquents avant et après. Ne change rien | – |
 | – | `save_lemmas` | Enregistre les mots de l'étape 2d. Pas ceux de 2e : le filtre doit pouvoir être refait dans chaque pli d'une validation croisée | – |
 
 **Les choix** : la fonction `justify_frequency` produit les tableaux qui montrent d'où viennent les deux seuils. Elle ne change pas les mots enregistrés.
@@ -83,10 +83,6 @@ Les 10 mots les plus fréquents dans les chansons du train (les 15 premiers sont
 - **Avant** : seulement des mots grammaticaux (« the », « I », « you »), qu'on trouve dans n'importe quel texte.
 - **Après** : le vocabulaire des chansons apparaît (« love », « oh », « want »).
 - **« go » et « know »** sont encore là, car le tableau est fait avant le filtre par fréquence. Le TF-IDF les retire ensuite : ils sont dans plus de la moitié des chansons.
-
-![Les 50 mots les plus fréquents après le prétraitement](word_cloud.png)
-
-Plus un mot est grand, plus il est fréquent. La couleur ne veut rien dire.
 
 ---
 
@@ -346,7 +342,7 @@ C'est comme un élève qui révise avec les corrigés : sa note sur ces exercice
 | Validation croisée | Trop optimiste | Honnête : on peut comparer ce texte aux autres |
 | Prix à payer | 1 entraînement | 6 entraînements, environ 2 heures |
 
-**Est-ce que ça marche ?** Oui : BERT se trompe presque autant sur le train (0,1329 en moyenne sur les cinq plis) que sur le test (0,1349). XGBoost apprend donc avec des scores à peu près aussi fiables que ceux qu'il recevra sur le test.
+**Est-ce que ça marche ?** Oui : les cinq premiers BERT font à peu près la même erreur, entre 0,1301 et 0,1352, chacun sur des chansons qu'il n'a jamais vues. XGBoost apprend donc avec des scores qui ont tous à peu près la même fiabilité.
 
 **Et dans le cours ?** Le notebook `3_fine_tuning` entraîne BERT une seule fois sur le train, puis mesure le résultat sur le test. C'est honnête aussi, car le test reste nouveau. Mais on n'a alors pas de validation croisée fiable, et on en a besoin ici : elle sert à comparer les textes entre eux sans regarder le test.
 
@@ -388,7 +384,7 @@ Ces chiffres sont à lire avec prudence : leurs données sont différentes, et l
 
 ### Résultats de BERT seul, sans XGBoost
 
-Chaque BERT est évalué sur les chansons qu'il n'a jamais vues. Pour comparer, la colonne « sans modèle » donne l'erreur si on prédit la même valeur pour toutes les chansons : la danceability moyenne du train.
+Les BERT 1 à 5 sont évalués sur les chansons qu'ils n'ont jamais vues. Le BERT 6, qui prédit le test, n'est pas noté : le test est réservé à la baseline et au modèle final de la partie 8. Pour comparer, la colonne « sans modèle » donne l'erreur si on prédit la même valeur pour toutes les chansons : la danceability moyenne du train.
 
 | BERT | Prédit | Chansons prédites | RMSE | RMSE sans modèle | R² | Passage gardé |
 |---|---|---:|---:|---:|---:|---:|
@@ -397,10 +393,8 @@ Chaque BERT est évalué sur les chansons qu'il n'a jamais vues. Pour comparer, 
 | 3 | pli 3 | 3 640 | 0,1352 | 0,1667 | 0,336 | 1 |
 | 4 | pli 4 | 3 627 | 0,1301 | 0,1630 | 0,359 | 2 |
 | 5 | pli 5 | 3 381 | 0,1337 | 0,1682 | 0,366 | 2 |
-| **6** | **test** | **4 749** | **0,1349** | **0,1642** | **0,326** | **1** |
 
-- **Les paroles en disent long sur la danceability** : sans connaître le genre ni la durée, BERT explique environ un tiers des différences entre les chansons (R² de 0,33 à 0,37).
-- **Le résultat tient sur le test** : la RMSE y est de 0,1349, contre 0,1329 en moyenne sur les cinq plis.
+- **Les paroles en disent long sur la danceability** : sans connaître le genre ni la durée, BERT explique environ un tiers des différences entre les chansons (R² de 0,34 à 0,37).
 - **Trois passages suffisent.** L'erreur d'entraînement baisse à chaque passage (0,139, puis 0,127, puis 0,118 en moyenne), mais l'erreur de validation ne bouge presque plus (0,132, puis 0,131, puis 0,132). BERT commence donc à apprendre les chansons par cœur.
 
 ![Erreur de chaque BERT à chaque passage](bert_finetuned_curves.png)
@@ -424,11 +418,10 @@ Chaque tableau existe en CSV et en image. Le script 3 n'écrit rien ici, seuleme
 | `vocabulary_reduction` | Nombre de mots différents après chaque étape |
 | `extra_stopwords` | Nombre de chansons qui contiennent les 3 mots vides ajoutés |
 | `frequent_words` | Les 15 mots les plus fréquents avant et après le prétraitement |
-| `word_cloud.png` | Nuage des 50 mots les plus fréquents après le prétraitement |
 | `max_features_choice` | Justification des 1 000 mots du TF-IDF |
 | `tfidf_coverage.png` | La même chose en image : part du texte couverte selon le nombre de mots gardés |
 | `bert_model_choice` | Justification du modèle BERT : texte ignoré selon la limite de tokens |
-| `bert_finetuned_scores` | Erreur de chacun des 6 BERT fine-tunés sur les chansons qu'il n'a jamais vues |
+| `bert_finetuned_scores` | Erreur des BERT fine-tunés 1 à 5 sur les chansons qu'ils n'ont jamais vues |
 | `bert_finetuned_curves` | Erreur de chaque BERT à chaque passage, et passage gardé (tableau et figure) |
 | `cross_fitting.png` | Schéma du cross-fitting : ce que chaque BERT apprend, et ce qu'il devine |
 

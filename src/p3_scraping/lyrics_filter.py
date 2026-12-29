@@ -4,7 +4,8 @@ Se lance entre lrclib.py et listenbrainz.py : ListenBrainz n'est interrogé que 
 
 Besoins   : les paroles data/3_scraped/lrclib/lyrics_lrclib.parquet (lrclib.py)
 Sorties   : data/3_scraped/lrclib/lyrics_selection.csv, la liste des chansons gardées ;
-            results/3_scraping/lyrics_filter_log, le journal des chansons écartées (CSV et image)
+            results/3_scraping/lyrics_filter_log, le journal des chansons écartées (CSV et image) ;
+            results/3_scraping/language_thresholds, les chansons gardées selon le seuil de langue (CSV et image)
 Lancement : uv run python src/p3_scraping/lyrics_filter.py   (quelques minutes)
 
 Ce script choisit des chansons, il ne modifie aucune parole : le texte est nettoyé dans
@@ -19,7 +20,7 @@ from lingua import Language, LanguageDetectorBuilder
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))  # dossier src/, pour importer outils et les autres parties
 from outils import config  # noqa: E402
-from outils.display import print_part, print_table  # noqa: E402
+from outils.display import print_part  # noqa: E402
 from outils.files import check_file, save_table  # noqa: E402
 from p2_clean.clean import log_step  # noqa: E402  même journal que le nettoyage de la partie 2
 
@@ -65,11 +66,11 @@ def filter_lyrics():
     df.loc[sung, "language"] = [language.name.lower() if language else "unknown" for language in languages]
 
     # Combien de morceaux chaque seuil garderait (pour juger le choix de 0,5)
-    thresholds = [0.3, 0.5, 0.7, 0.9]
-    print_table(pd.DataFrame({
-        "seuil de confiance": thresholds,
-        "morceaux chantés gardés": [(df["english_confidence"] >= threshold).sum() for threshold in thresholds],
-    }), "Morceaux chantés gardés selon le seuil (anglais)")
+    table = pd.DataFrame({"seuil de confiance": [0.3, 0.5, 0.7, 0.9]})
+    table["chansons gardées"] = [(df["english_confidence"] >= threshold).sum() for threshold in table["seuil de confiance"]]
+    kept = (df["english_confidence"] >= MIN_ENGLISH_CONFIDENCE).sum()
+    table["% des chansons gardées à 0,5"] = table["chansons gardées"] / kept * 100
+    save_table(table, "Chansons chantées gardées selon le seuil (anglais)", config.SCRAPING_DIR, "language_thresholds", decimals=1)
 
     english = (df["english_confidence"] >= MIN_ENGLISH_CONFIDENCE) | (df["is_instrumental"] == 1)
     df = log_step(log, "4. Langue non anglaise", df, df[english],

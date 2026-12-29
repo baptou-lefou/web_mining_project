@@ -10,7 +10,6 @@ import numpy as np
 import pandas as pd
 from matplotlib.colors import to_rgba
 from matplotlib.ticker import MultipleLocator, PercentFormatter
-from wordcloud import WordCloud
 
 from outils import config
 from outils.display import DEFAULT_DECIMALS, format_value
@@ -114,16 +113,14 @@ def plot_genre_danceability(df, out_dir):
 
 # --- Figures des expériences ---------------------------------------------------
 def plot_model_comparison(summary, out_dir):
-    """RMSE de chaque modèle : moyenne en CV et sur le test."""
-    data = summary.set_index("model") #Prends la colonne des noms de modèle comme index
-    fig, ax = plt.subplots(figsize=(8, 4))
-    data[["cv_rmse_mean", "test_rmse"]].plot.barh(
-        ax=ax, color=[BLUE, GREY])
+    """RMSE de chaque modèle, en moyenne sur les 5 plis."""
+    fig, ax = plt.subplots(figsize=(8, 3))
+    bars = ax.barh(summary["model"], summary["cv_rmse_mean"], height=0.6, color=BLUE)
+    ax.bar_label(bars, fmt="%.4f", padding=3)
+    ax.margins(x=0.1)  # laisse la place des chiffres au bout des barres
     ax.invert_yaxis()  # meilleur modèle en haut
     ax.set_title("Comparaison des modèles")
-    ax.set_ylabel("")  # pas de titre "model" ajouté par pandas
-    ax.set_xlabel("RMSE")
-    ax.legend(["RMSE en CV", "RMSE sur le test"])
+    ax.set_xlabel("RMSE en validation croisée")
     _save(fig, out_dir, "model_comparison.png")
 
 
@@ -223,21 +220,20 @@ TEXT_PANELS = {"baseline": "Baseline", "+ 10 var.": "Baseline + 10 variables"}
 
 
 def plot_texts_rmse(summary, out_dir, filename="texts_rmse.png", panels=TEXT_PANELS):
-    """RMSE de chaque texte, en validation croisée et sur le test. À gauche : la baseline, sans texte puis
+    """RMSE de chaque texte, en validation croisée. À gauche : la baseline, sans texte puis
     avec chaque texte. À droite : la même chose avec les 10 variables des paroles.
     summary : le tableau « summary » de baseline_vs_texts.py, ou de baseline_vs_graph.py (graphe au lieu de texte)."""
     rows = np.arange(len(summary))
     added = summary.iloc[:, 0]   # la 1re colonne : ce qui est ajouté au modèle
     names = [added[0]] + [f"+ {text}" for text in added[1:]]
 
-    fig, axes = plt.subplots(1, 2, sharex=True, sharey=True, figsize=(14, 1 + 0.6 * len(summary)))
+    fig, axes = plt.subplots(1, 2, sharex=True, sharey=True, figsize=(14, 1 + 0.45 * len(summary)))
     for ax, (model, title) in zip(axes, panels.items()):
-        for score, label, color, shift in [("RMSE CV", "en CV", BLUE, -0.2), ("RMSE test", "sur le test", GREY, 0.2)]:
-            bars = ax.barh(rows + shift, summary[f"{model} : {score}"], height=0.38, color=color, label=f"RMSE {label}")
-            ax.bar_label(bars, fmt="%.4f", padding=3, fontsize=9,
-                         bbox={"facecolor": "white", "edgecolor": "none", "pad": 1})   # le trait ne passe pas sur le chiffre
-            # Le niveau de la baseline : une barre qui s'arrête avant le trait de sa couleur fait mieux qu'elle
-            ax.axvline(summary[f"baseline : {score}"][0], color=color, ls="--", lw=1.3, zorder=0, label=f"baseline {label}")
+        bars = ax.barh(rows, summary[f"{model} : RMSE CV"], height=0.6, color=BLUE, label="RMSE en validation croisée")
+        ax.bar_label(bars, fmt="%.4f", padding=3, fontsize=9,
+                     bbox={"facecolor": "white", "edgecolor": "none", "pad": 1})   # le trait ne passe pas sur le chiffre
+        # Le niveau de la baseline : une barre qui s'arrête avant le trait fait mieux qu'elle
+        ax.axvline(summary["baseline : RMSE CV"][0], color="black", ls="--", lw=1.3, zorder=0, label="baseline seule")
 
         ax.set_yticks(rows, names)
         ax.set_ylim(len(summary) - 0.4, -0.6)   # la première ligne du tableau en haut
@@ -247,7 +243,7 @@ def plot_texts_rmse(summary, out_dir, filename="texts_rmse.png", panels=TEXT_PAN
     axes[0].set_xlim(RMSE_AXIS)
     fig.supxlabel(f"RMSE (l'axe commence à {RMSE_AXIS[0]}, pas à 0)", fontsize=10)
     # Titre et légende au-dessus du graphique : ils ne cachent aucune barre
-    fig.legend(handles=[*axes[0].containers, *axes[0].lines], loc="lower center", bbox_to_anchor=(0.5, 1), ncols=4,
+    fig.legend(handles=[*axes[0].containers, *axes[0].lines], loc="lower center", bbox_to_anchor=(0.5, 1), ncols=2,
                frameon=False, title="RMSE de chaque modèle (plus la barre est courte, mieux c'est)", title_fontsize=13)
     _save(fig, out_dir, filename)
 
@@ -327,17 +323,6 @@ def plot_pca_components(variances, shares, out_dir):
 
 
 # --- Figures des paroles (parties 5 et 6) ---------------------------------------
-def plot_word_cloud(counts, out_dir):
-    """Les 50 mots les plus fréquents : plus un mot est grand, plus il revient souvent. La couleur ne veut rien dire."""
-    cloud = WordCloud(width=1600, height=800, background_color="white", random_state=config.RANDOM_STATE)
-    cloud.generate_from_frequencies(dict(counts.most_common(50)))
-
-    fig, ax = plt.subplots(figsize=(10, 5))
-    ax.imshow(cloud, interpolation="bilinear")
-    ax.axis("off")
-    _save(fig, out_dir, "word_cloud.png")
-
-
 def plot_tfidf_coverage(coverage, sizes, chosen, out_dir):
     """Pourquoi garder `chosen` mots dans le TF-IDF ? La part du texte couverte par les 1, 2, 3… mots les
     plus fréquents du train. Les points sont les tailles du tableau max_features_choice."""

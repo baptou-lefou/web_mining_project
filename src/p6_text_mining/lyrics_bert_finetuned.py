@@ -36,7 +36,7 @@ Sorties :
     Les BERT déjà présents dans ce fichier ne sont pas refaits (le supprimer pour tout refaire).
   - data/6_text_mining/bert_finetuned_model/ : le BERT 6 (ignoré par Git : trop gros)
   - results/6_text_mining/lyrics/
-      bert_finetuned_scores.csv  erreur de chaque BERT sur les chansons qu'il a prédites (+ image)
+      bert_finetuned_scores.csv  erreur des BERT 1 à 5 sur les chansons qu'ils ont prédites (+ image)
       bert_finetuned_curves.csv  erreur à chaque passage sur les chansons d'entraînement (+ figure)
       cross_fitting.png          schéma : ce que chaque BERT apprend, et ce qu'il prédit
 """
@@ -206,13 +206,14 @@ def finetune_all(songs, tokenizer):
         predictions.loc[evaluated.index, "bert"] = number
         predictions.loc[sung.index, "bert_finetuned"] = guess
 
-        # Comparé à une prédiction sans modèle : la moyenne du train, pour toutes les chansons
-        truth, mean = sung[config.TARGET], np.full(len(sung), train[config.TARGET].mean())
-        score = {"bert": number, "prédit": target, "chansons lues": len(train), "chansons prédites": len(sung),
-                 "RMSE": root_mean_squared_error(truth, guess),
-                 "RMSE de la moyenne": root_mean_squared_error(truth, mean), "R²": r2_score(truth, guess)}
-        print(f"  sur les {len(sung)} chansons du {target} : RMSE {score['RMSE']:.4f}, R² {score['R²']:.3f}", flush=True)
-        scores = pd.concat([scores, pd.DataFrame([score])], ignore_index=True)
+        if number < 6:   # pas d'erreur sur le test : il est réservé à la baseline et au modèle final
+            # Comparé à une prédiction sans modèle : la moyenne du train, pour toutes les chansons
+            truth, mean = sung[config.TARGET], np.full(len(sung), train[config.TARGET].mean())
+            score = {"bert": number, "prédit": target, "chansons lues": len(train), "chansons prédites": len(sung),
+                     "RMSE": root_mean_squared_error(truth, guess),
+                     "RMSE de la moyenne": root_mean_squared_error(truth, mean), "R²": r2_score(truth, guess)}
+            print(f"  sur les {len(sung)} chansons du {target} : RMSE {score['RMSE']:.4f}, R² {score['R²']:.3f}", flush=True)
+            scores = pd.concat([scores, pd.DataFrame([score])], ignore_index=True)
         curves = pd.concat([curves, curve.assign(bert=number)], ignore_index=True)
 
         if number == 6:   # le modèle final
@@ -240,7 +241,7 @@ if __name__ == "__main__":
     tokenizer = AutoTokenizer.from_pretrained(config.BERT_MODEL)
     predictions, scores, curves = finetune_all(load_songs(tokenizer), tokenizer)
 
-    print_section("Résultats des 6 BERT, sans XGBoost")
+    print_section("Résultats des BERT 1 à 5, sans XGBoost")
     print_table(scores.set_index("bert"), "Erreur sur les chansons que chaque BERT n'a jamais vues", decimals=4)
     viz.render_table(scores, config.TEXT_MINING_DIR, "bert_finetuned_scores.png", decimals=4)
     viz.plot_finetuning(curves, config.TEXT_MINING_DIR)

@@ -6,27 +6,32 @@ Besoins :
   - les 10 variables et les lemmes des paroles (parties 5 et 6) ;
   - les cinq mesures et les vecteurs DeepWalk de data/7_link_analysis/ (partie 7).
 
-Le principe : le graphe peut devenir des colonnes de deux façons, les cinq mesures ou DeepWalk. On les ajoute :
+Le principe : chaque groupe de variables du graphe est essayé à part, puis tous ensemble :
+  - centralités : degree, closeness et betweenness. La notoriété d'un artiste aide-t-elle ?
+  - clustering : ses voisins se ressemblent-ils entre eux ?
+  - communautés et DeepWalk : de quels artistes est-il proche ?
+On les ajoute :
   - à la baseline : qu'apporte le graphe tout seul ?
   - à la baseline + textes, le meilleur modèle de baseline_vs_texts.py : ajoute-t-il encore quelque chose ?
 
 Étapes :
   1. load_graph_data() : la table commune, les lemmes, les cinq mesures et DeepWalk ;
   2. evaluate() : mesure chaque version du graphe, sur chaque pli ;
-  3. on garde la meilleure taille de DeepWalk, sur la validation croisée. Le test ne sert jamais à choisir ;
-  4. build_table() : le tableau des huit modèles (deux départs x quatre versions du graphe), avec le test.
+  3. on garde la meilleure taille de DeepWalk ;
+  4. build_table() : le tableau des modèles (deux départs x six versions du graphe).
+Le test ne sert pas ici : il est réservé à la baseline et au modèle final.
 
 Protocole : celui de baseline.py. XGBoost avec les hyperparamètres de la baseline (aucune recherche),
-mêmes morceaux, même test, mêmes 5 plis groupés par artiste.
+mêmes morceaux d'entraînement, mêmes 5 plis groupés par artiste.
 
 Pas de fuite : le graphe vient de ListenBrainz et n'utilise jamais la danceability. Seul Doc2Vec apprend sur
 les chansons : il est réappris à chaque fois, sur les morceaux d'entraînement seulement.
 
 Sorties dans results/8_experiments/baseline_vs_graph/ :
-  fold_scores.csv   les scores de chaque modèle sur chaque pli, puis sur le test pour les huit modèles
-  versions.csv      toutes les tailles de DeepWalk, en validation croisée (+ image)
-  summary.csv       les huit modèles, avec le test (+ image)
-  figures/          graph_rmse (les huit modèles) et deepwalk_sizes (le choix de la taille)
+  fold_scores.csv   les scores de chaque modèle sur chaque pli
+  versions.csv      toutes les tailles de DeepWalk (+ image)
+  summary.csv       les six versions du graphe (+ image)
+  figures/          graph_rmse (les modèles de summary) et deepwalk_sizes (le choix de la taille)
 interpretation.md (même dossier) est écrit à la main à partir de ces tableaux : à relire si on relance.
 """
 import sys
@@ -72,7 +77,12 @@ def load_graph_data():
     df = load_table().merge(pd.read_parquet(config.LYRICS_LEMMAS_PATH), on="track_id", how="left", validate="one_to_one")
     df = df.merge(measures, on="artist_mbid", how="left").merge(deepwalk, on="artist_mbid", how="left")
 
-    graphs = {"sans graphe": [], "5 mesures": list(measures.columns.drop("artist_mbid"))}
+    graphs = {
+        "sans graphe": [],
+        "centralités": ["degree", "closeness", "betweenness"],
+        "clustering": ["clustering"],
+        "communautés": [column for column in measures.columns if column.startswith("community_")],
+    }
     for size in SIZES:
         graphs[f"DeepWalk ({size} colonnes)"] = [f"deepwalk{size}_{i}" for i in range(size)]
     return df, graphs
@@ -90,27 +100,26 @@ def evaluate(graphs, pairs):
 
 def cv_rmse(scores, graphs):
     """La RMSE moyenne des 5 plis : une ligne par version du graphe, une colonne par modèle."""
-    folds = scores[scores["fold"] != "test"]
-    return folds.pivot_table(index="graph", columns="model", values="rmse").loc[list(graphs)]
+    return scores.pivot_table(index="graph", columns="model", values="rmse").loc[list(graphs)]
 
 
 # --- 3. Les tableaux ---------------------------------------------------------------
-def build_table(scores, graphs, with_test):
-    """Une ligne par version du graphe. « écart-type » = de combien la RMSE change d'un pli à l'autre. « plis » = sur combien des 5 plis l'erreur est plus petite que
-    « sans graphe ». with_test : ajoute les scores du test."""
-    table = pd.DataFrame({"colonnes": [len(columns) for columns in graphs.values()]},
+def count_variables(columns):
+    """Le nombre de variables. La communauté compte pour une seule, même si elle donne 15 colonnes 0/1."""
+    return len({"community" if column.startswith("community_") else column for column in columns})
+
+
+def build_table(scores, graphs):
+    """Une ligne par version du graphe. « écart-type » = de combien la RMSE change d'un pli à l'autre.
+    « plis gagnés » = sur combien des 5 plis l'erreur est plus petite que « sans graphe »."""
+    table = pd.DataFrame({"variables": [count_variables(columns) for columns in graphs.values()]},
                          index=pd.Index(graphs, name="graphe ajouté"))
     for model in MODELS:
-        model_scores = scores[scores["model"] == model]
-        folds = model_scores[model_scores["fold"] != "test"].pivot(index="graph", columns="fold", values="rmse")
+        folds = scores[scores["model"] == model].pivot(index="graph", columns="fold", values="rmse")
         table[f"{model} : RMSE CV"] = folds.mean(axis=1)
         table[f"{model} : écart-type"] = folds.std(axis=1)
-        table[f"{model} : plis"] = (folds < folds.loc["sans graphe"]).sum(axis=1).astype(str) + " sur 5"
-        table.loc["sans graphe", f"{model} : plis"] = "–"   # rien à comparer : c'est la référence
-        if with_test:
-            test = model_scores[model_scores["fold"] == "test"].set_index("graph")
-            table[f"{model} : RMSE test"] = test["rmse"]
-            table[f"{model} : R² test"] = test["r2"]
+        table[f"{model} : plis gagnés"] = (folds < folds.loc["sans graphe"]).sum(axis=1).astype(str) + " sur 5"
+        table.loc["sans graphe", f"{model} : plis gagnés"] = "–"   # rien à comparer : c'est la référence
     return table.reset_index()
 
 
@@ -121,26 +130,28 @@ if __name__ == "__main__":
     df, graphs = load_graph_data()
 
     print_section("Doc2Vec, réappris sur chaque pli")
-    pairs = Parallel(n_jobs=6)(delayed(add_doc2vec)(*pair, DOC2VEC_SIZE) for pair in make_pairs(df))
-    pairs = {fold: (train, evaluated) for fold, (train, evaluated, _) in zip(FOLDS, pairs)}
-    folds = {fold: pair for fold, pair in pairs.items() if fold != "test"}
+    pairs = Parallel(n_jobs=5)(delayed(add_doc2vec)(*pair, DOC2VEC_SIZE) for pair in make_pairs(df)[:5])   # sans le test
+    folds = {fold: (train, evaluated) for fold, (train, evaluated, _) in zip(FOLDS, pairs)}
 
-    print_section("Les versions du graphe (validation croisée)")
+    print_section("Les versions du graphe")
     scores = evaluate(graphs, folds)
-    save_table(build_table(scores, graphs, with_test=False), "Toutes les versions essayées (RMSE : plus bas = mieux)",
+    save_table(build_table(scores, graphs), "Toutes les versions essayées (RMSE : plus bas = mieux)",
                OUT_DIR, "versions", decimals=4)
 
-    # La meilleure taille de DeepWalk, puis les cinq mesures et DeepWalk ensemble
+    # La meilleure taille de DeepWalk
     sizes = cv_rmse(scores, [graph for graph in graphs if graph.startswith("DeepWalk")])
     best = sizes[FINAL_MODEL].idxmin()
     print(f"Taille gardée : {best}")
-    both = {f"5 mesures + {best}": graphs["5 mesures"] + graphs[best]}
-    final = {"sans graphe": [], "5 mesures": graphs["5 mesures"], best: graphs[best], **both}
 
-    print_section("Les huit modèles (validation croisée et test)")
-    scores = pd.concat([scores, evaluate(both, folds), evaluate(final, {"test": pairs["test"]})], ignore_index=True)
+    # Les versions gardées pour le tableau final, puis toutes leurs colonnes ensemble
+    final = {graph: graphs[graph] for graph in ["sans graphe", "centralités", "clustering", "communautés", best]}
+    together = {"tout le graphe": sum(final.values(), [])}
+    final.update(together)
+
+    print_section("Tout le graphe ensemble")
+    scores = pd.concat([scores, evaluate(together, folds)], ignore_index=True)
     scores.to_csv(OUT_DIR / "fold_scores.csv", index=False)
-    summary = build_table(scores, final, with_test=True)
+    summary = build_table(scores, final)
     save_table(summary, "Ce que le graphe apporte (RMSE : plus bas = mieux)", OUT_DIR, "summary", decimals=4, row_height=1.8)
 
     panels = {"baseline": "Baseline", "+ textes": "Baseline + textes (10 variables et Doc2Vec)"}

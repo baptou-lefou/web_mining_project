@@ -102,11 +102,12 @@ Les 35 958 chansons gardées sont **30 105 chansons chantées en anglais** et **
 **Les choix faits ici**
 - **Instrumental** = marqué instrumental par LRCLIB **et** sans paroles. Si un morceau est marqué instrumental mais a des paroles, les paroles l'emportent.
 - **Pas de longueur minimum** : une chanson très courte reste. Ses métriques sont simplement moins stables.
-- **Langue** : le détecteur `lingua` est construit sur **toutes les langues**, pour ne pas forcer un choix entre quelques-unes. Il donne la confiance, entre 0 et 1, que le texte est en anglais. Le seuil de 0,5 change peu de chose :
+- **Langue** : le détecteur `lingua` est construit sur **toutes les langues**, pour ne pas forcer un choix entre quelques-unes. Il donne la confiance, entre 0 et 1, que le texte est en anglais. Le seuil de 0,5 change peu de chose : 99,5 % des chansons gardées dépassent même 0,9.
 
 | Seuil | 0,3 | **0,5** | 0,7 | 0,9 |
 |---|---:|---:|---:|---:|
 | Chansons chantées gardées | 30 176 | **30 105** | 30 039 | 29 944 |
+| En % des chansons gardées à 0,5 | 100,2 % | **100 %** | 99,8 % | 99,5 % |
 
 ### Fichiers produits
 
@@ -114,6 +115,7 @@ Les 35 958 chansons gardées sont **30 105 chansons chantées en anglais** et **
 |---|---|
 | `data/3_scraped/lrclib/lyrics_selection.csv` | Une ligne par chanson gardée : `track_id`, `is_instrumental`, `language`, `english_confidence`. Les paroles n'y sont pas recopiées |
 | `lyrics_filter_log.csv` / `.png` (ce dossier) | Le tableau des étapes ci-dessus |
+| `language_thresholds.csv` / `.png` (ce dossier) | Le tableau des seuils de langue ci-dessus |
 
 ### La fonction
 

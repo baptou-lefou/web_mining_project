@@ -1,6 +1,6 @@
 # Partie 7 : le graphe des artistes
 
-> **En bref** : on relie les artistes qui se ressemblent, puis on calcule la place de chacun dans ce réseau. Le graphe compte **4 734 artistes et 89 777 flèches**. On en tire **cinq mesures** et **un vecteur DeepWalk** par artiste, ajoutés au modèle dans la [partie 8](../8_experiments/README.md).
+> **En bref** : on relie les artistes qui se ressemblent, puis on calcule la place de chacun dans ce réseau. Le graphe est **non orienté** et compte **4 734 artistes et 80 577 liens**. On en tire **cinq mesures** et **un vecteur DeepWalk** par artiste, ajoutés au modèle dans la [partie 8](../8_experiments/README.md).
 
 | | |
 |---|---|
@@ -10,57 +10,61 @@
 
 | Script | Son rôle | Durée |
 |---|---|---|
-| 1. `artist_graph.py` | Crée le graphe, et les deux fichiers pour Gephi | Quelques secondes |
-| 2. `graph_measures.py` | Calcule cinq mesures par artiste | 5 min |
-| 3. `deepwalk.py` | Apprend un vecteur par artiste, à partir de promenades dans le graphe | 3 min |
+| 1. `artist_graph.py` | Vérifie que le score est le même dans les deux sens, puis crée le graphe | Quelques secondes |
+| 2. `graph_measures.py` | Calcule cinq mesures par artiste | 12 min |
+| 3. `deepwalk.py` | Apprend un vecteur par artiste, à partir de promenades dans le graphe | 5 min |
+
+## Le graphe est-il orienté ?
+
+Pour chaque artiste, ListenBrainz donne jusqu'à 100 artistes similaires, avec un score. Avant de créer le graphe, on compare le score de A vers B avec celui de B vers A :
+
+![Les paires d'artistes et leur score](symmetry.png)
+
+- Quand le score est donné dans les deux sens (48 465 paires), il est **identique dans 99,98 % des cas** (48 456 paires).
+- Les autres paires n'apparaissent que dans une des deux listes, car chaque liste s'arrête à 100 artistes.
+
+La ressemblance n'a donc pas de sens de lecture : si A ressemble à B, B ressemble autant à A. **Le graphe est non orienté.**
 
 ## Le graphe
 
 | | Choix | Pourquoi |
 |---|---|---|
 | **Un nœud** | Un artiste du jeu commun | Chaque chanson recevra les mesures de son artiste |
-| **Une flèche A → B** | B est l'un des 20 artistes les plus proches de A, selon ListenBrainz | Deux artistes sont proches quand les mêmes personnes les écoutent |
-| **20 liens par artiste** | ListenBrainz en donne jusqu'à 100 | Pour ne pas saturer le graphe : 89 777 liens au lieu de 251 909 |
-| **Graphe orienté** | Les flèches ont un sens | Le score est le même dans les deux sens, mais B peut être dans les 20 de A sans que A soit dans les 20 de B : c'est le cas de 71 377 flèches (80 %) |
+| **Un lien entre A et B** | A est l'un des 20 artistes les plus proches de B, ou B l'un des 20 plus proches de A | Deux artistes sont proches quand les mêmes personnes les écoutent |
+| **20 artistes** | ListenBrainz en donne jusqu'à 100 | Pour ne pas saturer le graphe et garder les ressemblances les plus fortes : 80 577 liens au lieu de 203 444 |
 
-**Un exemple** : Slayer → Metallica, Megadeth, Iron Maiden, Pantera, Black Sabbath, Judas Priest… (20 flèches).
+**Un artiste peut avoir plus de 20 liens** : il en choisit 20, mais d'autres peuvent le choisir aussi. Slayer, par exemple, a 210 liens : Metallica, Megadeth, Iron Maiden, Pantera, Black Sabbath…
 
-La limite de 20 concerne les flèches qui **partent** d'un artiste. Il peut en recevoir beaucoup plus : The Beatles reçoivent 1 028 liens. Avant la limite, un artiste a 56 liens vers le jeu commun (médiane). Après, **4 261 artistes sur 4 734 en gardent 20** : c'est pourquoi le nombre de flèches qui partent ne sert pas de mesure.
-
-![Les liens avant et après la limite](links_choice.png)
-
-Le **score** de ListenBrainz sert à choisir ces 20 artistes. Dans les mesures de Python, chaque flèche compte ensuite pareil. Le score est gardé dans `gephi/edges.csv`, pour l'image de Gephi.
+Le **score** sert à choisir ces 20 artistes. Dans les mesures de Python, chaque lien compte ensuite pareil. Le score est gardé dans `gephi/edges.csv`, pour l'image de Gephi.
 
 L'artiste est repéré par son identifiant (`artist_mbid`), et non par son nom, à cause des homonymes.
 
 ## Les cinq mesures
 
-| Colonne | La question posée | Comment la lire |
+| Colonne | Ce qu'elle calcule | Pourquoi on l'a choisie |
 |---|---|---|
-| `in_degree` | Combien d'artistes sont reliés à lui ? | Le nombre de flèches reçues |
-| `pagerank` | Ses liens viennent-ils d'artistes eux-mêmes importants ? | La somme sur tous les artistes vaut 1 |
-| `betweenness` | Fait-il le pont entre des groupes ? | La part des plus courts chemins qui passent par lui |
-| `closeness` | Les autres arrivent-ils à lui en peu de flèches ? | De 0 à 1. Plus c'est grand, plus il est proche des autres |
-| `community` | À quel groupe appartient-il ? | Un numéro. Le groupe 1 est le plus grand |
+| `degree` | Le nombre d'artistes auxquels il est relié | C'est la mesure la plus simple de la notoriété dans le réseau |
+| `closeness` | S'il est à peu de liens de tous les autres. De 0 à 1 : plus c'est grand, plus il est proche | Le degré ne regarde que les voisins directs, elle regarde tout le réseau |
+| `betweenness` | La part des plus courts chemins qui passent par lui | Elle repère les artistes qui relient plusieurs groupes |
+| `clustering` | La part des paires de ses voisins qui sont elles-mêmes reliées. De 0 à 1 | Elle distingue un artiste ancré dans un style d'un artiste situé entre plusieurs |
+| `community` | Le numéro de son groupe. Le groupe 1 est le plus grand | Elle teste directement l'idée que des artistes proches font une musique proche |
 
-Un **plus court chemin** est le plus petit nombre de flèches à suivre pour aller d'un artiste à un autre.
+Un **plus court chemin** est le plus petit nombre de liens à suivre pour aller d'un artiste à un autre.
 
-**Les communautés** sont des groupes d'artistes très reliés entre eux et peu reliés aux autres. Elles sont trouvées par la méthode de Louvain, qui a une part de hasard : la graine est fixée à 42, pour toujours obtenir les mêmes.
+**Les communautés** sont des groupes d'artistes très reliés entre eux et peu reliés aux autres. Elles sont trouvées par la méthode de Louvain, qui ne demande pas de choisir le nombre de groupes à l'avance. Elle a une part de hasard : la graine est fixée à 42, pour toujours obtenir les mêmes.
 
-**In-degree et PageRank ne disent pas la même chose**, comme le montrent deux artistes :
+**Pourquoi pas PageRank ?** Il mesure le prestige dans un graphe orienté. Sans direction, il ressemble beaucoup au degré. Le clustering le remplace, car il apporte une information différente :
 
-| Artiste | Liens reçus | Rang de l'in-degree | Rang du PageRank |
-|---|---:|---:|---:|
-| Ariana Grande | 577 | 5 | 34 |
-| Queen | 83 | 186 | 7 |
-
-Queen reçoit peu de liens, mais d'artistes très importants dans le graphe : The Beatles, Nirvana, Coldplay, Red Hot Chili Peppers.
+| Artiste | Degree | Clustering | Ce qu'on voit |
+|---|---:|---:|---|
+| Radiohead | 940 | 0,03 | Relié à des artistes très variés, qui se ressemblent peu entre eux |
+| TWICE | 59 | 0,35 | Relié à peu d'artistes, souvent proches entre eux |
 
 ## DeepWalk : un vecteur par artiste
 
-Les cinq mesures disent si un artiste est central, mais presque rien sur **ceux qui l'entourent**. DeepWalk (Perozzi, Al-Rfou et Skiena, 2014) résume cette information en quelques nombres :
+Les quatre premières mesures disent où se trouve un artiste, mais presque rien sur **ceux qui l'entourent**. La communauté le dit, mais elle peut réunir des centaines d'artistes. DeepWalk (Perozzi, Al-Rfou et Skiena, 2014) est plus précis :
 
-1. **On se promène au hasard** dans le graphe, en suivant les flèches : Slayer → Metallica → Megadeth → …
+1. **On se promène au hasard** dans le graphe, en suivant les liens : Slayer, Metallica, Megadeth…
 2. **Chaque promenade ressemble à une phrase**, dont les mots sont des artistes.
 3. **Word2Vec apprend un vecteur par artiste.** Deux artistes qui reviennent dans les mêmes promenades ont des vecteurs proches. C'est la même famille de modèles que Doc2Vec, utilisé pour les paroles.
 
@@ -69,9 +73,9 @@ Les cinq mesures disent si un artiste est central, mais presque rien sur **ceux 
 | Promenades | 10 par artiste, de 40 artistes chacune, soit 47 340 au total |
 | Fenêtre | 5 artistes avant et 5 après |
 | Méthode | Skip-gram : à partir d'un artiste, deviner ceux qui l'entourent |
-| Colonnes du vecteur | 100, 50, 25, 12, 6 et 3. La partie 8 garde la meilleure taille |
+| Colonnes du vecteur | 100, 50, 25, 12, 6 et 3. La partie 8 garde la meilleure taille : 6 |
 
-**Contrôle** : les artistes les plus proches sont bien du même style (vecteurs de 25 colonnes).
+**Contrôle** (vecteurs de 6 colonnes) : les voisins sont cohérents pour un style bien défini, comme le rap (Eminem) ou le metal (Slayer). Ils le sont moins pour Radiohead et Daft Punk, reliés à beaucoup de styles.
 
 ![Les artistes les plus proches selon DeepWalk](deepwalk_nearest.png)
 
@@ -81,14 +85,16 @@ Une colonne de DeepWalk n'a pas de sens toute seule : c'est l'ensemble du vecteu
 
 | Script | Fonction | Rôle |
 |---|---|---|
-| `artist_graph.py` | `choose_links(songs)` | Lit les liens, garde ceux entre deux artistes du jeu commun, puis les 20 plus proches de chacun |
-| | `describe_limit(all_links, links)` | Compte les liens avant et après la limite de 20 |
-| | `save_for_gephi(songs, links)` | Écrit les deux fichiers pour Gephi : les artistes, et les flèches avec leur score |
+| `artist_graph.py` | `load_similar_artists(songs)` | Lit les artistes similaires et garde les paires dont les deux artistes sont dans le jeu commun |
+| | `make_graph(links)` | Garde les 20 plus proches de chaque artiste et crée le graphe non orienté |
+| | `check_symmetry(links, graph)` | Compte les paires, et compare le score dans les deux sens |
+| | `save_graph(graph, songs)` | Écrit les deux fichiers du graphe : les artistes et les liens |
 | | `load_graph()`, `load_names()` | Relisent le graphe et le nom des artistes, pour les deux scripts suivants |
 | `graph_measures.py` | `compute_measures(graph)` | Calcule les cinq mesures avec `networkx`, une ligne par artiste |
 | | `describe_graph(…)` | Écrit la description du graphe, distances comprises |
-| | `show_top_artists(measures)` | Écrit les 10 premiers artistes de chaque mesure, avec leur valeur |
-| | `describe_communities(measures, songs)` | Décrit chaque communauté : ses artistes, ses genres et sa danceability moyenne sur le train |
+| | `show_top_artists(measures)` | Écrit les 10 premiers artistes de chaque centralité, avec leur valeur |
+| | `describe_communities(measures, songs)` | Décrit chaque communauté : ses artistes, ses genres, son clustering et sa danceability moyenne sur le train |
+| | `add_communities_to_gephi(measures)` | Ajoute la communauté de chaque artiste à `gephi/nodes.csv`, pour les couleurs de l'image |
 | `deepwalk.py` | `make_walks(graph)` | Fait les promenades. La graine est fixée à 42 : ce sont toujours les mêmes |
 | | `learn_vectors(walks, size)` | Word2Vec apprend un vecteur de `size` colonnes par artiste |
 | | `show_nearest(vectors, names)` | Écrit le tableau de contrôle |
@@ -97,95 +103,75 @@ Une colonne de DeepWalk n'a pas de sens toute seule : c'est l'ensemble du vecteu
 
 ## Les résultats
 
-| Mesure | Valeur |
-|---|---:|
-| Artistes dans le graphe | 4 734 |
-| Artistes sans aucun lien | 110 (276 chansons) |
-| Flèches | 89 777 |
-| Densité | 0,40 % |
-| In-degree par artiste (médiane) | 7 |
-| Artistes avec un in-degree d'au moins 100 | 145 |
-| Distance moyenne | 7,39 flèches |
-| Distance la plus longue | 22 flèches |
-| Communautés | 18 |
-| Artistes dans la plus grande communauté | 848 |
-| Modularité | 0,67 |
+![Le graphe en chiffres](graph_summary.png)
 
-- **Le graphe est peu dense** : seulement 0,40 % des flèches possibles existent. C'est normal, puisque chaque artiste en envoie 20 au maximum.
-- **Quelques artistes reçoivent presque tous les liens** : 145 en reçoivent au moins 100, alors que la moitié des artistes en reçoit 7 ou moins.
-- **Les groupes sont bien séparés** : la modularité vaut 0,67. Elle serait proche de 0 si les liens étaient placés au hasard.
+- **Le graphe est peu dense** : seulement 0,72 % des liens possibles existent.
+- **Quelques artistes ont beaucoup de liens** : 170 en ont au moins 100, alors que la moitié des artistes en a 23 ou moins.
+- **Les artistes sont proches les uns des autres** : 2,9 liens en moyenne entre deux artistes, et 7 au maximum.
+- **Les groupes sont bien séparés** : la modularité vaut 0,648. Elle serait proche de 0 si les liens étaient placés au hasard.
 
-Les 10 premiers artistes de chaque mesure, avec leur valeur :
+Les 10 premiers artistes de chaque centralité, avec leur valeur :
 
-![Les 10 premiers artistes de chaque mesure](top_artists.png)
-
-**Comment lire ces valeurs**, avec les premiers du tableau :
+![Les 10 premiers artistes de chaque centralité](top_artists.png)
 
 | Mesure | Exemple | Ce que ça veut dire |
 |---|---|---|
-| In-degree | The Beatles : 1 028 | 1 028 artistes les ont parmi leurs 20 plus proches |
-| PageRank | Radiohead : 0,0211 | Le total vaut 1 pour 4 734 artistes, soit 0,0002 en moyenne. Radiohead pèse donc 100 fois plus qu'un artiste moyen |
-| Betweenness | Pendulum : 0,0686 | 6,9 % des plus courts chemins entre deux autres artistes passent par Pendulum |
-| Closeness | Radiohead : 0,5134 | C'est 1 divisé par la distance moyenne, quand tous les autres peuvent l'atteindre, comme ici : ils sont en moyenne à 1,95 flèche de Radiohead (1 / 0,5134) |
+| Degree | The Beatles : 1 028 | Ils sont reliés à 1 028 artistes |
+| Closeness | Radiohead : 0,5164 | C'est 1 divisé par la distance moyenne : les autres artistes sont en moyenne à 1,94 lien de Radiohead (1 / 0,5164) |
+| Betweenness | Linkin Park : 0,1332 | 13,3 % des plus courts chemins entre deux autres artistes passent par Linkin Park |
 
-**Les communautés correspondent à des styles**, et leur danceability moyenne change beaucoup : de 0,34 pour le groupe du metal (Iron Maiden, Slayer) à 0,74 pour ceux du rap (Eminem, Snoop Dogg) et du reggae (Bob Marley). Cette moyenne est calculée sur les chansons du train. Elle sert seulement à décrire les groupes : elle n'est pas donnée au modèle.
+**Les trois centralités se ressemblent** : The Beatles, Coldplay, Radiohead et Linkin Park sont chaque fois les quatre premiers, dans un ordre différent. Elles reflètent surtout la notoriété.
 
-![Les 18 communautés](communities.png)
+**Les communautés correspondent à des styles**, et leur danceability moyenne change beaucoup : 0,35 pour le new age (Enigma), 0,40 pour le metal (Linkin Park) et 0,74 pour le rap (Eminem). Cette moyenne est calculée sur les chansons du train. Elle sert seulement à décrire les groupes : elle n'est pas donnée au modèle.
 
-- **In-degree, PageRank et closeness** mettent en avant des artistes très connus, surtout rock et pop : The Beatles, Radiohead, Coldplay.
-- **La betweenness est différente** : Pendulum, Mos Def ou Daft Punk sont devant. Ils ne sont pas ceux qui reçoivent le plus de liens, mais beaucoup de chemins passent par eux.
+![Les 15 communautés](communities.png)
 
 ## Dans Gephi
 
-Tout ce qui concerne Gephi est dans le dossier [`gephi/`](../../gephi/), à la racine du projet. Le script y écrit deux fichiers. Ils ne contiennent aucune mesure : **Gephi calcule les siennes**, et celles de Python restent dans `artist_measures.csv`.
+Tout ce qui concerne Gephi est dans le dossier [`gephi/`](../../gephi/), à la racine du projet.
 
 | Fichier | Colonnes | Rôle |
 |---|---|---|
-| `nodes.csv` | `Id`, `Label` (le nom), `Genre` | Les artistes. Le genre est le plus fréquent de leurs chansons : il aide à donner un nom aux communautés |
-| `edges.csv` | `Source`, `Target`, `Type`, `Weight` (le score de ListenBrainz) | Les flèches. Plus `Weight` est grand, plus la ressemblance est forte |
+| `nodes.csv` | `Id`, `Label` (le nom), `Genre`, `Community` | Les artistes. Le genre est le plus fréquent de leurs chansons. La communauté est celle calculée par Python |
+| `edges.csv` | `Source`, `Target`, `Weight` (le score de ListenBrainz), `Type` | Les liens. Plus `Weight` est grand, plus la ressemblance est forte |
 
 Les étapes :
-1. **Importer** `nodes.csv` (table des nœuds), puis `edges.csv` (table des liens) dans le même espace de travail, en graphe orienté.
-2. **Calculer** dans l'onglet « Statistiques » : degré (qui donne l'in-degree), PageRank, diamètre (qui donne aussi la betweenness et la closeness) et modularité. La modularité peut utiliser le poids des liens ou non : il faut noter ce choix.
+1. **Importer** `nodes.csv` (table des nœuds), puis `edges.csv` (table des liens) dans le même espace de travail, en graphe **non orienté**.
+2. **Calculer** le degré dans l'onglet « Statistiques ».
 3. **Placer** les nœuds avec la disposition ForceAtlas 2, en mettant l'influence du poids des liens à 0 : les scores sont très grands et pourraient coller les artistes connus ensemble.
-4. **Régler** la taille sur le PageRank et la couleur sur la modularité.
-5. **Filtrer** sur l'in-degree, pour ne garder que les artistes qui reçoivent le plus de liens : avec 4 734 noms, l'image serait illisible.
+4. **Régler** la taille sur le degré et la couleur sur la colonne `Community`. Les couleurs montrent ainsi les mêmes groupes que ceux donnés au modèle.
+5. **Filtrer** sur le degré, pour ne garder que les artistes qui ont au moins 100 liens : avec 4 734 noms, l'image serait illisible.
 6. **Exporter** depuis la prévisualisation, en remettant les poids à l'échelle, sinon les traits seraient trop épais.
-
-L'in-degree doit être le même qu'avec Python. Les communautés sont un peu différentes : 14 groupes dans Gephi (modularité de 0,652) et 18 avec Python (0,672). La méthode a une part de hasard, et Gephi ne semble pas tenir compte du sens des flèches. **Les images montrent les groupes de Gephi, le modèle utilise ceux de Python.**
 
 ### Les deux images
 
-Dans les deux, la couleur montre la communauté et la taille montre le PageRank.
+**1. Les 170 artistes qui ont au moins 100 liens dans le graphe complet.** On peut lire les noms, et les groupes correspondent à des styles : rock classique en orange, rock alternatif en vert, metal en bleu clair, pop en rose, électronique en mauve. La taille montre le nombre de liens avec les autres artistes affichés.
 
-**1. Les 145 artistes qui reçoivent au moins 100 liens.** On peut lire les noms, et les groupes correspondent à des styles : pop en vert, rock alternatif en bleu clair, rock classique en rouge, metal en bleu, électronique en rose.
+![Les 170 artistes les plus reliés](../../gephi/artist_graph_top170.png)
 
-![Les 145 artistes les plus reliés](../../gephi/artist_graph_top145.png)
-
-**2. Le graphe complet**, avec les 4 734 artistes, sans les noms : [`artist_graph_full.png`](../../gephi/artist_graph_full.png). Il montre la forme du réseau et tous les groupes. Les pointes des flèches sont masquées.
+**2. Le graphe complet**, avec les 4 734 artistes, sans les noms : [`artist_graph_full.png`](../../gephi/artist_graph_full.png). Il montre la forme du réseau et tous les groupes. La taille montre le degré.
 
 ## Limites
 
 - **Le score dépend aussi de la popularité** : deux artistes très écoutés ont forcément plus d'auditeurs en commun. Un trait épais ne veut donc pas toujours dire une plus grande ressemblance.
-- **Le goût des utilisateurs de ListenBrainz** : le rock domine les classements. Un artiste peut recevoir peu de liens parce que ses auditeurs utilisent peu ce site.
+- **Le goût des utilisateurs de ListenBrainz** : le rock domine les classements. Un artiste peut avoir peu de liens parce que ses auditeurs utilisent peu ce site.
 - **Les mêmes valeurs pour toutes les chansons d'un artiste** : le graphe décrit l'artiste, pas la chanson.
 - **110 artistes sans lien** (276 chansons) : leurs mesures et leur vecteur sont vides.
-- **Être central ne veut pas dire être dansant** : la partie 8 mesure ce que le graphe apporte vraiment.
+- **Être central ne veut pas dire être dansant** : la partie 8 montre que les centralités n'aident pas le modèle.
 
 ## Fichiers produits
 
 | Fichier | Contenu |
 |---|---|
-| `data/7_link_analysis/artist_links.csv` | Le graphe : une ligne par flèche, avec le score de ListenBrainz |
 | `data/7_link_analysis/artist_measures.csv` | Une ligne par artiste : `artist_mbid` et les cinq mesures |
-| `data/7_link_analysis/artist_deepwalk.parquet` | Une ligne par artiste : `artist_mbid` et les vecteurs, une série de colonnes par taille (`deepwalk25_0`, `deepwalk25_1`…) |
-| `gephi/nodes.csv`, `gephi/edges.csv` | Les artistes et les flèches, à importer dans Gephi |
-| `gephi/graph_visualisation.gephi` | Le projet Gephi du graphe complet, fait à la main à partir de ces deux fichiers |
-| `gephi/graph_visualisation_145.gephi` | Le même projet, avec seulement les 145 artistes les plus reliés |
+| `data/7_link_analysis/artist_deepwalk.parquet` | Une ligne par artiste : `artist_mbid` et les vecteurs, une série de colonnes par taille (`deepwalk6_0`, `deepwalk6_1`…) |
+| `gephi/nodes.csv`, `gephi/edges.csv` | Le graphe : les artistes et les liens |
+| `gephi/graph_visualisation_global.gephi` | Le projet Gephi du graphe complet, fait à la main à partir de ces deux fichiers |
+| `gephi/graph_visualisation_top_170.gephi` | Le même projet, avec seulement les 170 artistes les plus reliés |
 | `gephi/artist_graph_full.png` | L'image du graphe complet |
-| `gephi/artist_graph_top145.pdf` et `.png` | L'image des 145 artistes, avec les noms |
-| `links_choice.csv` (+ image) | Le nombre de liens avant et après la limite de 20, et combien ne vont que dans un sens |
+| `gephi/artist_graph_top170.pdf` et `.png` | L'image des 170 artistes, avec les noms |
+| `symmetry.csv` (+ image) | Les paires d'artistes, et la comparaison du score dans les deux sens |
 | `graph_summary.csv` (+ image) | La description du graphe |
-| `top_artists.csv` (+ image) | Les 10 premiers artistes de chaque mesure, avec leur valeur |
-| `communities.csv` (+ image) | Les 18 communautés : taille, artistes au plus grand in-degree, genres et danceability moyenne |
+| `top_artists.csv` (+ image) | Les 10 premiers artistes de chaque centralité, avec leur valeur |
+| `communities.csv` (+ image) | Les 15 communautés : taille, artistes les plus reliés, genres, clustering et danceability moyenne |
 | `deepwalk_nearest.csv` (+ image) | Les 5 artistes les plus proches de cinq exemples, selon DeepWalk |

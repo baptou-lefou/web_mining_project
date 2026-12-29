@@ -61,7 +61,6 @@ BERT_FINETUNED_DIR = TEXT_MINING_DATA_DIR / "bert_finetuned_model"  # le BERT fi
 BIOGRAPHIES_BERT_PATH = TEXT_MINING_DATA_DIR / "biographies_bert.parquet"  # main_artist + un vecteur BERT par biographie
 
 LINK_ANALYSIS_DATA_DIR = DATA_DIR / "7_link_analysis"   # le graphe et ce qu'on en tire (par src/p7_link_analysis/)
-ARTIST_LINKS_PATH = LINK_ANALYSIS_DATA_DIR / "artist_links.csv"        # le graphe : une ligne par flèche
 ARTIST_MEASURES_PATH = LINK_ANALYSIS_DATA_DIR / "artist_measures.csv"  # artist_mbid + les cinq mesures
 DEEPWALK_PATH = LINK_ANALYSIS_DATA_DIR / "artist_deepwalk.parquet"     # artist_mbid + les vecteurs DeepWalk
 
@@ -82,7 +81,7 @@ LYRICS_DIR = RESULTS_DIR / "5_features" / "lyrics"            # sorties de p5_fe
 TEXT_MINING_DIR = RESULTS_DIR / "6_text_mining" / "lyrics"    # sorties des scripts lyrics_... de src/p6_text_mining/ (tableaux, figures)
 
 LINK_ANALYSIS_DIR = RESULTS_DIR / "7_link_analysis"           # sorties de src/p7_link_analysis/ (tableaux)
-GEPHI_DIR = ROOT / "gephi"                                    # nœuds et flèches à importer dans Gephi, projet et image Gephi
+GEPHI_DIR = ROOT / "gephi"                                    # nœuds et liens à importer dans Gephi, projet et image Gephi
 
 EXPERIMENTS_DIR = RESULTS_DIR / "8_experiments"   # sorties de src/p8_experiments/ (un sous-dossier par expérience)
 BASELINE_DIR = EXPERIMENTS_DIR / "baseline"       # ses hyperparamètres sont relus par les autres expériences

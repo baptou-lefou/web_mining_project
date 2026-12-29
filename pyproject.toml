@@ -3,7 +3,7 @@ name = "web-mining-project"
 version = "0.1.0"
 description = "Prédire la danceability de morceaux Spotify à partir de leurs métadonnées, puis mesurer ce qu'apporte l'information collectée sur le web (scraping, text mining, link analysis)."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = "==3.11.*"
 dependencies = [
     "beautifulsoup4>=4.15.0",
     "gensim>=4.4.0",
@@ -24,7 +24,6 @@ dependencies = [
     "torch>=2.16.0",
     "tqdm>=4.70.1",
     "vadersentiment>=3.3.2",
-    "wordcloud>=1.9.6",
     "xgboost>=3.2.0",
 ]
 

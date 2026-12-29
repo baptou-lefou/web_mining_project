@@ -1,22 +1,20 @@
 """Partie 7, script 1 sur 3 : création du graphe des artistes qui se ressemblent.
 
 Lancement : uv run python src/p7_link_analysis/artist_graph.py   (quelques secondes)
-Besoins :
-  - la table commune data/4_common_dataset/common_dataset.csv (p4_common_dataset/common_dataset.py) ;
-  - les artistes similaires data/3_scraped/listenbrainz/similar_artists.csv (p3_scraping/listenbrainz.py).
+Besoins : la table commune (p4_common_dataset/common_dataset.py)
+          et les artistes similaires (p3_scraping/listenbrainz.py).
 
-Le graphe : un nœud = un artiste du jeu commun. Une flèche A -> B = B est l'un des 20 artistes les plus
-proches de A selon ListenBrainz, c'est-à-dire écoutés par les mêmes personnes.
+Le graphe est non orienté. Un nœud = un artiste. Un lien entre A et B = A est l'un des 20 artistes les plus
+proches de B, ou B est l'un des 20 plus proches de A, selon ListenBrainz (écoutés par les mêmes personnes).
 
 Étapes :
-  1. choose_links() : les liens gardés entre les artistes du jeu commun ;
-  2. describe_limit() : le nombre de liens avant et après la limite de 20 par artiste ;
-  3. save_for_gephi() : les nœuds, et les flèches avec leur score. Aucune mesure : Gephi calcule les siennes.
-Les deux scripts suivants relisent le graphe avec load_graph(), et le nom des artistes avec load_names().
+  1. load_similar_artists() : lit les artistes similaires ;
+  2. make_graph() : garde les 20 plus proches de chaque artiste et crée le graphe ;
+  3. check_symmetry() : compte les paires, et vérifie que le score est le même dans les deux sens ;
+  4. save_graph() : enregistre les nœuds et les liens.
 
-Sorties : data/7_link_analysis/artist_links.csv (une ligne par flèche),
-          results/7_link_analysis/links_choice (les liens avant et après la limite),
-          gephi/ (nodes.csv et edges.csv, à importer dans Gephi)
+Sorties : gephi/nodes.csv et gephi/edges.csv (le graphe, pour Gephi et pour les deux scripts suivants),
+          results/7_link_analysis/symmetry (tableau)
 """
 import sys
 from pathlib import Path
@@ -26,70 +24,66 @@ import pandas as pd
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))  # dossier src/, pour importer outils
 from outils import config  # noqa: E402
-from outils.display import print_part, print_section  # noqa: E402
+from outils.display import print_part  # noqa: E402
 from outils.files import check_file, save_table  # noqa: E402
 
-PART_TITLE = "PARTIE 7 : CRÉATION DU GRAPHE"
 LINKS_PER_ARTIST = 20   # pour ne pas saturer le graphe
 
 
-def choose_links(songs):
-    """Étape 1 : une ligne par lien, entre deux artistes du jeu commun. Renvoie tous ces liens, puis les liens gardés."""
-    links = pd.read_csv(config.SIMILAR_ARTISTS_PATH)
-    artists = songs["artist_mbid"].unique()
-    links = links[links["artist_mbid"].isin(artists) & links["similar_mbid"].isin(artists)]
-    links = links[links["artist_mbid"] != links["similar_mbid"]]   # quelques artistes sont reliés à eux-mêmes
-
-    # Pour chaque artiste, du plus proche au moins proche (à égalité, par identifiant), puis les 20 premiers
-    links = links.sort_values(["artist_mbid", "score", "similar_mbid"], ascending=[True, False, True])
-    links = links.drop_duplicates(["artist_mbid", "similar_mbid"])
-    links = links[["artist_mbid", "similar_mbid", "score"]]
-    return links, links.groupby("artist_mbid").head(LINKS_PER_ARTIST)
+def load_similar_artists(songs):
+    """Étape 1 : une ligne = un artiste A, un artiste similaire B et leur score."""
+    links = pd.read_csv(config.SIMILAR_ARTISTS_PATH)[["artist_mbid", "similar_mbid", "score"]]
+    links.columns = ["A", "B", "score"]
+    links = links[links["A"].isin(songs["artist_mbid"]) & links["B"].isin(songs["artist_mbid"])]
+    links = links[links["A"] != links["B"]]   # quelques artistes sont reliés à eux-mêmes
+    # Du plus proche au moins proche (à égalité de score, par identifiant)
+    return links.sort_values(["score", "B"], ascending=[False, True]).drop_duplicates(["A", "B"])
 
 
-def describe_limit(all_links, links):
-    """Étape 2 : ce que change la limite de 20 liens par artiste."""
-    per_artist = all_links.groupby("artist_mbid").size()   # nombre de liens de chaque artiste, avant la limite
-    # Le score est le même dans les deux sens. Mais B peut être dans les 20 de A sans que A soit dans les 20 de B
-    pairs = set(zip(links["artist_mbid"], links["similar_mbid"]))
-    one_way = sum((b, a) not in pairs for a, b in pairs)
+def make_graph(links):
+    """Étape 2 : nx.Graph() est non orienté. Si A choisit B et que B choisit A, il ne garde qu'un seul lien."""
+    closest = links.groupby("A").head(LINKS_PER_ARTIST)
+    return nx.from_pandas_edgelist(closest, "A", "B", "score", create_using=nx.Graph)
+
+
+def check_symmetry(links, graph):
+    """Étape 3 : compte les paires d'artistes, et compare le score de A vers B avec celui de B vers A."""
+    reverse = links.rename(columns={"A": "B", "B": "A"})
+    both = links.merge(reverse, on=["A", "B"])   # score_x = de A vers B, score_y = de B vers A
+    same = both["score_x"] == both["score_y"]
+    pairs_both = len(both) // 2   # // 2, car chaque paire apparaît deux fois : A-B et B-A
     table = pd.DataFrame([
-        ("Liens entre deux artistes du jeu commun", len(all_links)),
-        ("Liens par artiste (médiane)", per_artist.median()),
-        ("Liens par artiste (maximum)", per_artist.max()),
-        (f"Liens gardés ({LINKS_PER_ARTIST} par artiste au maximum)", len(links)),
-        ("Liens gardés dans un seul sens", one_way),
-        (f"Artistes qui gardent {LINKS_PER_ARTIST} liens", (per_artist >= LINKS_PER_ARTIST).sum()),
-        (f"Artistes qui en ont moins de {LINKS_PER_ARTIST}", (per_artist < LINKS_PER_ARTIST).sum()),
-    ], columns=["mesure", "valeur"])
-    save_table(table, "Les liens avant et après la limite", config.LINK_ANALYSIS_DIR, "links_choice", decimals=0)
+        ("Toutes les paires d'artistes similaires", len(links) - pairs_both),
+        ("- score donné dans un seul sens", len(links) - len(both)),
+        ("- score donné dans les deux sens", pairs_both),
+        ("   dont le score est identique", same.sum() // 2),
+        (f"Paires gardées dans le graphe ({LINKS_PER_ARTIST} plus proches)", graph.number_of_edges()),
+    ], columns=["paires d'artistes", "nombre"])
+    save_table(table, "Des paires d'artistes aux liens du graphe", config.LINK_ANALYSIS_DIR, "symmetry")
 
 
-def save_for_gephi(songs, links):
-    """Étape 3 : les deux fichiers à importer dans Gephi."""
-    # Le nom et le genre les plus fréquents de chaque artiste. Le genre sert à nommer les communautés
+def save_graph(graph, songs):
+    """Étape 4 : les deux fichiers du graphe, avec les noms de colonnes attendus par Gephi."""
+    # Le nom et le genre les plus fréquents de chaque artiste
     nodes = songs.groupby("artist_mbid")[["main_artist", "track_genre"]].agg(lambda values: values.mode()[0])
-    nodes = nodes.loc[list(load_graph().nodes)].reset_index()   # seulement les artistes qui ont un lien
+    nodes = nodes.loc[list(graph.nodes)].reset_index()
     nodes.columns = ["Id", "Label", "Genre"]
 
-    edges = links[["artist_mbid", "similar_mbid"]].set_axis(["Source", "Target"], axis=1)
-    edges["Type"] = "Directed"
-    edges["Weight"] = links["score"].astype(int)   # force de la ressemblance, seulement pour l'image
+    edges = nx.to_pandas_edgelist(graph)
+    edges.columns = ["Source", "Target", "Weight"]   # Weight = le score, seulement pour l'image
+    edges["Type"] = "Undirected"
 
     config.GEPHI_DIR.mkdir(parents=True, exist_ok=True)
     nodes.to_csv(config.GEPHI_DIR / "nodes.csv", index=False)
     edges.to_csv(config.GEPHI_DIR / "edges.csv", index=False)
-    print(f"{len(nodes)} artistes et {len(edges)} flèches -> dossier gephi/")
+    print(f"{len(nodes)} artistes et {len(edges)} liens -> dossier gephi/")
 
 
-# --- Fonctions appelées aussi par graph_measures.py et deepwalk.py ---------------
+# --- Fonctions appelées par graph_measures.py et deepwalk.py ---
 def load_graph():
-    """Le graphe enregistré par ce script. Il est orienté, car A peut être relié à B sans que B soit relié à A."""
-    check_file(config.ARTIST_LINKS_PATH, "p7_link_analysis/artist_graph.py")
-    links = pd.read_csv(config.ARTIST_LINKS_PATH)
-    graph = nx.DiGraph()
-    graph.add_edges_from(links[["artist_mbid", "similar_mbid"]].values)
-    return graph
+    """Relit le graphe, sans les scores : tous les liens comptent autant."""
+    check_file(config.GEPHI_DIR / "edges.csv", "p7_link_analysis/artist_graph.py")
+    return nx.from_pandas_edgelist(pd.read_csv(config.GEPHI_DIR / "edges.csv"), "Source", "Target")
 
 
 def load_names():
@@ -99,14 +93,12 @@ def load_names():
 
 # Appel par le fichier lui-même
 if __name__ == "__main__":
-    print_part(PART_TITLE)
+    print_part("PARTIE 7 : CRÉATION DU GRAPHE")
     check_file(config.COMMON_PATH, "p4_common_dataset/common_dataset.py")
     check_file(config.SIMILAR_ARTISTS_PATH, "p3_scraping/listenbrainz.py")
     songs = pd.read_csv(config.COMMON_PATH, usecols=["artist_mbid", "main_artist", "track_genre"])
 
-    print_section("Les liens entre artistes")
-    all_links, links = choose_links(songs)
-    config.LINK_ANALYSIS_DATA_DIR.mkdir(parents=True, exist_ok=True)
-    links.to_csv(config.ARTIST_LINKS_PATH, index=False)
-    describe_limit(all_links, links)
-    save_for_gephi(songs, links)
+    links = load_similar_artists(songs)
+    graph = make_graph(links)
+    check_symmetry(links, graph)
+    save_graph(graph, songs)

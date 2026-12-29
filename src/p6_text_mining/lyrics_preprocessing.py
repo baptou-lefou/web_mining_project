@@ -25,7 +25,7 @@ Besoins :
   2e. justify_frequency() : choisit les seuils pour retirer les termes trop rares (min_df) ou
       trop répandus (max_df), comptés sur le train. lyrics_tfidf.py réutilise ces seuils.
 justify_frequency() montre d'où viennent ces seuils. Elle ne change pas les lemmes.
-  3. show_frequent_words() : les mots les plus fréquents avant et après le prétraitement, et un nuage de mots.
+  3. show_frequent_words() : les mots les plus fréquents avant et après le prétraitement.
 
 Outils repris du cours (exercices 6 à 9 de mlsmm2153) : nltk pour les tokens,
 les mots vides et la lemmatisation.
@@ -285,10 +285,9 @@ def justify_frequency(train):
     save_table(pd.DataFrame(rows), "Taille du vocabulaire du train après chaque étape", config.TEXT_MINING_DIR, "vocabulary_reduction")
 
 
-# --- Enregistrement des lemmes -----------------------------------------------------
 # --- Étape 3 : les mots les plus fréquents ----------------------------------------
 def show_frequent_words(train):
-    """Les 15 mots les plus fréquents du train avant et après le prétraitement, puis le nuage des lemmes."""
+    """Les 15 mots les plus fréquents du train avant et après le prétraitement."""
     before = Counter(word for text in train["lyrics_clean"] for word in text.lower().split())
     after = Counter(lemma for lemmas in train["lemmas"] for lemma in lemmas)
 
@@ -297,9 +296,9 @@ def show_frequent_words(train):
         table[f"mot {name}"] = [word for word, _ in counts.most_common(15)]
         table[f"occurrences {name}"] = [count for _, count in counts.most_common(15)]
     save_table(table, "Mots les plus fréquents avant et après le prétraitement", config.TEXT_MINING_DIR, "frequent_words")
-    viz.plot_word_cloud(after, config.TEXT_MINING_DIR)
 
 
+# --- Enregistrement des lemmes -----------------------------------------------------
 def save_lemmas(corpus, docs):
     """Enregistre les lemmes (étape 2d) de chaque morceau de la table commune, en une chaîne
     séparée par des espaces. Un instrumental n'a pas de paroles : sa chaîne est vide.

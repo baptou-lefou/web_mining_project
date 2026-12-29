@@ -1,99 +1,179 @@
-# Web Mining Project — Prédiction de la danceability
+# Étude de l'apport des données du web à la prédiction de la danceability d'un morceau de musique
 
-Projet de Web Mining réalisé par Baptiste, Jean et Martin.
+### Projet Web Mining (MLSMM2153)
 
-## 1. Objectif
+![Python](https://img.shields.io/badge/Python-3.11-blue)
+![Statut](https://img.shields.io/badge/Statut-termin%C3%A9-brightgreen)
+![Cours](https://img.shields.io/badge/Cours-Web_Mining_%28MLSMM2153%29-orange)
+![Licence](https://img.shields.io/badge/Licence_du_code-MIT-lightgrey)
 
-L'objectif est de prédire la **danceability** d'un morceau Spotify (score compris entre 0 et 1) à partir de ses métadonnées, puis de mesurer si des informations collectées sur le Web améliorent cette prédiction.
+**Cours :** Web Mining (MLSMM2153)<br>
+**Institution :** Louvain School of Management, UCLouvain<br>
+**Année académique :** 2026-2027
 
-La variable cible est `danceability`. Les autres variables audio calculées par Spotify (tempo, énergie, valence, etc.) ainsi que `popularity` sont volontairement exclues des variables explicatives de référence.
+**Auteurs (groupe 11) :** Jean Cloet, Martin Goelen et Baptiste Lefebvre<br>
+**Professeurs :** Corentin Vande Kerckhove et Sylvain Courtain
 
-## 2. Déroulement du projet
+📄 **[Lire le rapport](rapport_MLSMM2153_group_11.pdf)** · 📊 **[Voir tous les résultats](results/8_experiments/README.md)** · 🎵 **[Jeu de données Spotify (Kaggle)](https://www.kaggle.com/datasets/maharshipandya/-spotify-tracks-dataset)**
 
-| Étape | Description | État |
-|---|---|---|
-| 1. Exploration | Télécharger et analyser le dataset Spotify de Kaggle. | Réalisé |
-| 2. Nettoyage | Supprimer les observations manquantes, les durées aberrantes et les doublons ; identifier l'artiste principal. | Réalisé |
-| 3. Scraping | Collecter les paroles (LRCLIB), l'identité des artistes et les artistes similaires (ListenBrainz), puis leurs pages Wikipédia, trouvées grâce à Wikidata. | Réalisé |
-| 4. Jeu commun | Garder les 26 319 morceaux présents dans toutes les sources et fixer le découpage train / test. | Réalisé |
-| 5. Variables | Calculer des métriques directement sur les données collectées (paroles : volume, répétition, sentiment, rythme…). | Réalisé |
-| 6. Text Mining | Préparer les textes, puis les transformer en variables explicatives (paroles, biographies Wikipédia). | Réalisé : TF-IDF, Doc2Vec, BERT et BERT fine-tuné |
-| 7. Link Analysis | Relier les artistes qui se ressemblent dans un graphe, calculer la place de chacun (in-degree, PageRank, betweenness, closeness, communautés), puis apprendre un vecteur par artiste avec DeepWalk. | Réalisé : [le graphe et ses mesures](results/7_link_analysis/README.md) |
-| 8. Expériences | Entraîner la baseline (durée, genre Spotify, caractère explicite), puis lui comparer les modèles enrichis selon le même protocole, et prédire enfin les chansons du test avec le meilleur modèle. | Réalisé pour les paroles, les biographies et le graphe : [tous les résultats](results/8_experiments/README.md) |
+---
 
-Ces numéros sont ceux des dossiers de `src/`, `data/` et `results/`.
+## Sommaire
 
-## 3. Dataset et préparation
+- [Le projet](#le-projet)
+- [Questions de recherche](#questions-de-recherche)
+- [Résultats](#résultats)
+- [Données](#données)
+- [Méthode](#méthode)
+- [Lancer le projet](#lancer-le-projet)
+- [Index des scripts](#index-des-scripts)
+- [Structure du dépôt](#structure-du-dépôt)
+- [Documentation](#documentation)
+- [Limites](#limites)
+- [Licence et cadre académique](#licence-et-cadre-académique)
 
-Source : [Spotify Tracks Dataset — Kaggle](https://www.kaggle.com/datasets/maharshipandya/-spotify-tracks-dataset).
+---
 
-Le dataset brut contient 114 000 lignes. Le nettoyage conserve 81 186 morceaux et 17 647 noms d'artistes principaux distincts. Le fichier nettoyé contient notamment `track_id`, `artists`, `main_artist`, `track_name`, `album_name`, `duration_ms`, `explicit`, `track_genre` et `danceability`.
+## Le projet
 
-Les scripts correspondants sont `src/p1_load_explore/explore.py` et `src/p2_clean/clean.py`.
+La **danceability** est un score de Spotify, entre 0 et 1, qui dit si une chanson donne envie de danser. Depuis novembre 2024, Spotify ne le fournit plus aux nouvelles applications. Ce projet cherche à le **prédire avec des informations accessibles à tous**.
 
-La modélisation porte sur les **26 319 morceaux présents dans toutes les sources** (paroles anglaises ou instrumental, page Wikipédia de l'artiste, artiste identifié dans ListenBrainz). Voir [le jeu commun](results/4_common_dataset/README.md).
+On part d'un modèle simple, la **baseline**, qui ne connaît que trois métadonnées : le genre, la durée et la mention *explicit*. On lui ajoute ensuite des données collectées sur le web, et on mesure ce que chacune apporte. Le projet suit les trois piliers du cours :
 
-## 4. Modèle de référence (baseline)
+1. **Scraping** : collecter les paroles, les biographies et les artistes similaires ;
+2. **Text Mining** : transformer les textes en variables ;
+3. **Link Analysis** : relier les artistes qui se ressemblent dans un graphe.
 
-Les trois variables explicatives initiales sont `duration_ms`, `explicit` et `track_genre`. Trois modèles sont comparés : Dummy Regressor (moyenne du train), Random Forest et XGBoost.
+---
 
-La séparation train/test est groupée par artiste principal (environ 80/20) et stratifiée sur la cible. Une validation croisée groupée en cinq plis sur le train sert à sélectionner les hyperparamètres et le modèle selon la RMSE moyenne. Le test reste réservé à l'évaluation finale.
+## Questions de recherche
 
-Indicateurs :
-- **MAE** : moyenne des erreurs absolues ; plus faible = meilleur.
-- **RMSE** : racine de la moyenne des erreurs au carré ; pénalise davantage les grandes erreurs.
-- **R²** : coefficient de détermination ; plus élevé = meilleur, avec 1 pour une prédiction parfaite.
+| Question | Réponse |
+|---|---|
+| Les données du web améliorent-elles la prédiction ? | **Oui** : l'erreur sur le test baisse de 11,6 % |
+| Que faut-il retenir des paroles ? | Surtout leur **forme** : 10 variables simples, comme le débit, font aussi bien qu'un BERT fine-tuné |
+| Les liens entre artistes aident-ils ? | **Oui**, quand on sait de quels artistes un artiste est proche. Savoir s'il est connu n'aide pas |
 
-Les résultats et paramètres sont enregistrés dans `results/8_experiments/baseline/`. Le script est `src/p8_experiments/baseline.py`.
+---
 
-## 5. Les données collectées sur le web
+## Résultats
 
-| Source | Ce qu'elle apporte | Comment on l'interroge |
+Les modèles se comparent en validation croisée (CV), avec les mêmes chansons, les mêmes 5 plis et les mêmes réglages :
+
+| Variables du modèle | RMSE en CV (écart-type) | Plis gagnés |
+|---|---:|---:|
+| Baseline (genre, durée, *explicit*) | 0,1326 (0,0022) | – |
+| + 10 variables des paroles | 0,1250 (0,0014) | 5 sur 5 |
+| + Doc2Vec (6 colonnes) | 0,1233 (0,0015) | 5 sur 5 |
+| **+ DeepWalk (6 colonnes) : le modèle final** | **0,1208** (0,0015) | **5 sur 5** |
+
+*La RMSE mesure l'erreur : plus elle est basse, mieux c'est. Écart-type : de combien elle change d'un pli à l'autre. Plis gagnés : sur combien des 5 plis l'erreur baisse, par rapport à la ligne du dessus.*
+
+Le test est réservé à la baseline et au modèle final :
+
+| Modèle, sur le test | RMSE | MAE | R² |
+|---|---:|---:|---:|
+| Baseline | 0,1369 | 0,1085 | 0,365 |
+| **Modèle final** | **0,1210** | **0,0965** | **0,504** |
+
+- **Les paroles apportent la plus grande part du gain.** Ajouté aux 10 variables, un simple Doc2Vec de 6 colonnes fait aussi bien qu'un BERT fine-tuné.
+- **Le graphe les complète** : DeepWalk est la variable que le modèle utilise le plus (46 %).
+- **Les biographies Wikipédia n'aident pas**, et les centralités du graphe non plus.
+- **Le web corrige surtout les extrêmes**, c'est-à-dire les chansons très peu ou très dansantes.
+
+![Importance de chaque variable dans le modèle final](results/8_experiments/final_model/figures/variable_importance.png)
+
+---
+
+## Données
+
+Le point de départ est le [Spotify Tracks Dataset](https://www.kaggle.com/datasets/maharshipandya/-spotify-tracks-dataset) de Kaggle (114 000 lignes). Quatre sources du web le complètent :
+
+| Source | Ce qu'elle apporte | Accès |
 |---|---|---|
 | **LRCLIB** | Les paroles, avec le moment où chaque ligne est chantée | API |
-| **ListenBrainz** | L'identifiant unique de chaque artiste, sa fiche, ses écoutes et les artistes similaires | API |
-| **Wikidata** | Le lien entre cet identifiant et la bonne page Wikipédia | Requête SPARQL |
-| **Wikipédia** | La biographie, les genres, l'origine et les catégories de l'artiste | Page HTML, lue avec BeautifulSoup |
+| **ListenBrainz** | L'identifiant de chaque artiste et ses artistes similaires | API |
+| **Wikidata** | Le lien entre cet identifiant et la bonne page Wikipédia | SPARQL |
+| **Wikipédia** | La biographie de l'artiste | Page HTML |
 
-**Le principe** : un nom d'artiste ne suffit pas, car plusieurs artistes peuvent porter le même. On retrouve donc l'artiste à partir d'une de ses chansons, dont le titre, l'artiste et la durée doivent concorder. Dans le doute, le morceau est laissé de côté : aucune donnée n'est inventée.
+L'analyse porte sur les chansons présentes dans toutes les sources :
 
 | Étape | Morceaux restants |
 |---|---:|
-| Table nettoyée | 81 186 |
-| Paroles en anglais, ou instrumental (LRCLIB) | 35 958 |
-| Artiste identifié (ListenBrainz) | 31 644 |
-| Page Wikipédia en anglais : **le jeu commun** | **26 319** |
+| Jeu de données nettoyé | 81 186 |
+| Paroles en anglais, ou instrumental | 35 958 |
+| Artiste identifié dans ListenBrainz | 31 644 |
+| Page Wikipédia de l'artiste : **le jeu commun** | **26 319** |
 
-Chaque site est interrogé avec des pauses entre les requêtes, et une collecte interrompue reprend où elle en était. Le détail est dans le [README de la partie 3](results/3_scraping/README.md).
+Les données sont déjà dans le dépôt : [liste des fichiers](data/README.md). Seules les pages Wikipédia entières n'y sont pas (278 Mo, trop lourd pour GitHub).
 
-Les données sont partagées sur Git ([liste des fichiers](data/README.md)), sauf les pages Wikipédia entières (278 Mo, trop lourd pour GitHub). Les adresses des pages sont conservées dans `artists_wikipedia.csv`, pour citer les textes.
+---
 
-## 6. Résultats
+## Méthode
 
-Chaque groupe de variables est ajouté à la baseline, avec le même algorithme, les mêmes réglages, les mêmes plis et le même test. Le modèle est choisi sur la validation croisée (CV), jamais sur le test.
+### Scraping
 
-| Variables du modèle | RMSE en CV | RMSE sur le test | R² sur le test |
-|---|---:|---:|---:|
-| Baseline (durée, genre, contenu explicite) | 0,1326 | 0,1369 | 0,365 |
-| + 10 variables des paroles | 0,1250 | 0,1256 | 0,465 |
-| + Doc2Vec (6 colonnes) | 0,1233 | 0,1234 | 0,484 |
-| **+ DeepWalk (25 colonnes) : le modèle final** | **0,1213** | **0,1200** | **0,512** |
+- `requests` pour interroger les API, `BeautifulSoup` pour lire les pages Wikipédia ;
+- un artiste est retrouvé **grâce à une de ses chansons** (titre, artiste et durée), car plusieurs artistes peuvent porter le même nom ;
+- dans le doute, le morceau est laissé de côté ;
+- des pauses entre les requêtes, et une collecte interrompue reprend où elle en était.
 
-Sur le test, le modèle final fait **12 % d'erreur en moins** que la baseline. Les biographies Wikipédia n'améliorent pas la prédiction. Tous les essais sont dans le [README de la partie 8](results/8_experiments/README.md).
+### Text Mining
 
-## 7. Reproduire le projet
+- **10 variables directes** : débit, nombre de mots, répétitions, sentiment, place du chant… ;
+- **prétraitement** avec NLTK : nettoyage, tokenisation, mots vides, lemmatisation, filtrage par fréquence ;
+- **trois représentations comparées** : TF-IDF (réduit par SVD), Doc2Vec et BERT, avec et sans fine-tuning.
 
-Depuis la racine du dépôt, avec Git et `uv` installés :
+### Link Analysis
+
+- **graphe non orienté** : 4 734 artistes, reliés à leurs 20 artistes les plus similaires, soit 80 577 liens ;
+- **cinq mesures** : degree, closeness, betweenness, clustering et communautés (Louvain) ;
+- **DeepWalk** : un vecteur par artiste, appris sur des promenades au hasard dans le graphe ;
+- visualisation avec **Gephi**.
+
+### Modélisation
+
+- trois modèles comparés pour la baseline : la moyenne, Random Forest et **XGBoost**, le meilleur ;
+- 80 % des chansons pour l'entraînement et 20 % pour le test, **sans artiste principal commun aux deux** ;
+- validation croisée en 5 plis pour tous les choix, et test réservé à la baseline et au modèle final ;
+- TF-IDF et Doc2Vec réappris dans chaque pli, pour éviter toute fuite de données.
+
+---
+
+## Lancer le projet
+
+### Installation
+
+Il faut [Git](https://git-scm.com/) et [uv](https://docs.astral.sh/uv/), qui installe lui-même Python 3.11 et les bibliothèques.
 
 ```bash
+git clone https://github.com/baptou-lefou/web_mining_project.git
+cd web_mining_project
 uv sync
-uv run python src/main.py          # toutes les étapes, sauf les collectes : environ 40 min
+```
+
+### Tout relancer
+
+```bash
+uv run python src/main.py          # toutes les étapes, sauf les collectes : environ 50 min
 uv run python src/main.py clean    # une seule étape
 ```
 
-Trois calculs longs ne sont pas refaits, car leurs résultats sont dans le dépôt : les vecteurs de BERT, son fine-tuning (environ 2 h sur une carte graphique de 6 Go) et les scores des textes (environ 40 min). Pour les refaire, il faut d'abord supprimer `lyrics_bert.parquet`, `biographies_bert.parquet` et `lyrics_bert_finetuned.parquet` dans `data/6_text_mining/`, et `fold_scores.csv` dans `results/8_experiments/baseline_vs_texts/`.
+Trois calculs longs ne sont pas refaits, car leurs résultats sont dans le dépôt : les vecteurs de BERT, son fine-tuning (environ 2 h sur une carte graphique de 6 Go) et les scores des textes (environ 40 min).
 
-Les collectes sur le web se lancent à part, dans cet ordre :
+<details>
+<summary>Refaire aussi ces trois calculs</summary>
+
+Supprimer d'abord ces fichiers, puis relancer `src/main.py` :
+- `lyrics_bert.parquet`, `biographies_bert.parquet` et `lyrics_bert_finetuned.parquet` dans `data/6_text_mining/` ;
+- `fold_scores.csv` dans `results/8_experiments/baseline_vs_texts/`.
+
+</details>
+
+<details>
+<summary>Refaire les collectes sur le web (environ 22 h)</summary>
+
+Ce n'est pas nécessaire : les fichiers collectés sont déjà dans le dépôt. Sinon, copier `api_keys.example.txt` sous le nom `api_keys.txt`, le remplir, puis lancer dans cet ordre :
 
 ```bash
 uv run python src/main.py lrclib          # 13 à 14 h
@@ -102,47 +182,96 @@ uv run python src/main.py listenbrainz    # environ 4 h
 uv run python src/main.py wikipedia       # environ 4 h
 ```
 
-Il n'est pas nécessaire de les relancer : les fichiers collectés sont déjà dans le dépôt. Pour le faire quand même, il faut copier `api_keys.example.txt` sous le nom `api_keys.txt` et le remplir.
+</details>
 
-## 8. Organisation du dépôt
+---
+
+## Index des scripts
+
+| Partie | Script | Rôle |
+|---|---|---|
+| 1. Exploration | `explore.py` | Télécharge et décrit le jeu de données Spotify |
+| 2. Nettoyage | `clean.py` | Retire les doublons et les lignes inutilisables |
+| 3. Scraping | `lrclib.py` | Collecte les paroles |
+| | `lyrics_filter.py` | Garde les paroles en anglais et les instrumentaux |
+| | `listenbrainz.py` | Identifie les artistes et collecte leurs artistes similaires |
+| | `wikipedia.py` | Collecte les pages Wikipédia, trouvées grâce à Wikidata |
+| 4. Jeu commun | `common_dataset.py` | Garde les chansons présentes partout et fixe le train et le test |
+| 5. Variables | `lyrics_features.py` | Nettoie les paroles et calcule les 10 variables |
+| 6. Text Mining | `lyrics_preprocessing.py` | Prétraite les paroles |
+| | `lyrics_tfidf.py`, `lyrics_doc2vec.py` | Créent les vecteurs TF-IDF et Doc2Vec |
+| | `bert_vectors.py` | Crée les vecteurs BERT des paroles et des biographies |
+| | `lyrics_bert_finetuned.py` | Fine-tune BERT sur la danceability |
+| 7. Link Analysis | `artist_graph.py` | Crée le graphe des artistes |
+| | `graph_measures.py` | Calcule les cinq mesures |
+| | `deepwalk.py` | Apprend un vecteur par artiste |
+| 8. Expériences | `baseline.py` | Entraîne et règle la baseline |
+| | `baseline_vs_lyrics_features.py` | Mesure l'apport des 10 variables |
+| | `baseline_vs_texts.py` | Compare TF-IDF, Doc2Vec et BERT |
+| | `baseline_vs_graph.py` | Mesure l'apport du graphe |
+| | `final_model.py` | Prédit les chansons du test et classe les variables |
+
+---
+
+## Structure du dépôt
+
+Les dossiers de `src/`, `data/` et `results/` portent les mêmes numéros.
 
 ```text
-src/
-  main.py                       # lance une étape ou tout (sauf les collectes)
-  p1_load_explore/              # téléchargement et exploration du dataset Spotify
-  p2_clean/                     # nettoyage du dataset Spotify
-  p3_scraping/                  # collectes (lrclib, listenbrainz, wikipedia) et choix des chansons
-  p4_common_dataset/            # morceaux communs à toutes les sources, train / test
-  p5_features/                  # nettoyage des paroles, puis variables tirées directement d'elles
-  p6_text_mining/               # préparation des textes, vecteurs TF-IDF, Doc2Vec et BERT, fine-tuning de BERT
-  p7_link_analysis/             # graphe des artistes, ses mesures et DeepWalk
-  p8_experiments/               # la baseline, puis ce qu'apportent les 10 variables, les textes et le graphe, et les prédictions finales
-  outils/                       # configuration, modèles, évaluation, figures et fonctions communes
-data/                          # 1_raw, 2_clean, 3_scraped, 4_common_dataset, 5_features, 6_text_mining, 7_link_analysis
-results/                       # même numérotation que src/
-gephi/                         # graphe des artistes : nœuds, flèches et projet Gephi
-rapport_MLSMM2153_group_11.pdf # rapport (seul le PDF est dans Git, pas les fichiers LaTeX)
-Enonce - Projet Web Mining*.pdf  # énoncé du projet
-pyproject.toml                 # dépendances Python
-uv.lock                        # versions des dépendances
+web_mining_project/
+│
+├── src/
+│   ├── main.py                 # lance une étape, ou tout
+│   ├── p1_load_explore/        # exploration du jeu de données Spotify
+│   ├── p2_clean/               # nettoyage
+│   ├── p3_scraping/            # collectes sur le web
+│   ├── p4_common_dataset/      # morceaux communs à toutes les sources
+│   ├── p5_features/            # 10 variables des paroles
+│   ├── p6_text_mining/         # TF-IDF, Doc2Vec et BERT
+│   ├── p7_link_analysis/       # graphe, mesures et DeepWalk
+│   ├── p8_experiments/         # baseline, comparaisons et modèle final
+│   └── outils/                 # fonctions communes : configuration, évaluation, figures…
+│
+├── data/                       # données de chaque partie
+├── results/                    # tableaux, figures et explications de chaque partie
+├── gephi/                      # nœuds, liens, projets et images du graphe
+│
+├── rapport_MLSMM2153_group_11.pdf
+├── pyproject.toml              # version de Python et bibliothèques
+├── uv.lock                     # versions exactes des bibliothèques
+└── LICENSE
 ```
 
-### CSV ou Parquet ?
+---
 
-Les fichiers de `data/` utilisent deux formats, selon ce qu'ils contiennent :
+## Documentation
 
-| Format | Pour quoi | Exemples |
-|---|---|---|
-| **CSV** | Les tables qu'on veut ouvrir et lire | `clean_dataset_spotify.csv`, `common_dataset.csv`, `artists_wikipedia.csv`, `lyrics_features.csv` |
-| **Parquet** | Les textes longs et les vecteurs | `lyrics_clean.parquet`, `lyrics_tfidf.parquet`, `lyrics_doc2vec.parquet`, `lyrics_bert.parquet` |
+Chaque partie a son propre README, avec les choix, les fonctions, les fichiers et les résultats :
 
-- **Le CSV est lisible par tout le monde** : il s'ouvre dans VS Code, Excel ou GitHub, sans écrire de code. Pour une petite table, Parquet ne ferait presque rien gagner.
-- **Parquet compresse les données** : c'est utile pour les paroles et les vecteurs, car GitHub refuse les fichiers de plus de 100 Mo.
-- **Parquet garde les textes vides** : dans un CSV, un texte vide est relu comme une valeur manquante. Or nos scripts reconnaissent un instrumental à son texte vide : avec un CSV, ils le prendraient pour une chanson.
-- **On ne perd rien en lisibilité** : des paroles sur plusieurs lignes, ou 1 000 colonnes de nombres, ne se lisent pas à l'œil dans un CSV.
+[1. Exploration](results/1_exploration/README.md) ·
+[2. Nettoyage](results/2_cleaning/README.md) ·
+[3. Scraping](results/3_scraping/README.md) ·
+[4. Jeu commun](results/4_common_dataset/README.md) ·
+[5. Variables des paroles](results/5_features/lyrics/README.md) ·
+[6. Paroles](results/6_text_mining/lyrics/README.md) et [biographies](results/6_text_mining/biographies/README.md) ·
+[7. Link Analysis](results/7_link_analysis/README.md) ·
+[8. Expériences](results/8_experiments/README.md)
 
-Les expériences réalisées sont documentées dans le [README de la partie 8](results/8_experiments/README.md).
+---
 
-## 9. Licence
+## Limites
+
+- **La danceability vient du son**, que ni les paroles ni les liens entre artistes ne décrivent directement.
+- **Le jeu commun favorise les artistes connus et anglophones**, car il faut des paroles en anglais et une page Wikipédia en anglais.
+- **Le graphe décrit l'artiste, pas la chanson** : toutes les chansons d'un artiste reçoivent les mêmes valeurs.
+- **Les réglages de XGBoost sont ceux de la baseline** : une nouvelle recherche aurait pu améliorer les modèles enrichis.
+
+---
+
+## Licence et cadre académique
+
+Ce dépôt a été réalisé **dans un but uniquement académique**, pour le cours de Web Mining de l'UCLouvain.
 
 La licence MIT ([LICENSE](LICENSE)) ne couvre que le code. Les paroles et les textes de Wikipédia appartiennent à leurs auteurs : voir le [README des données](data/README.md).
+
+Notre usage de l'IA générative est décrit dans la déclaration placée au début du [rapport](rapport_MLSMM2153_group_11.pdf).

@@ -1,6 +1,6 @@
 # Apport des 10 variables des paroles : interprétation
 
-Écrit à partir des CSV de ce dossier (lancement du 27/12/2026). À relire si le script est relancé.
+Écrit à partir des CSV de ce dossier (lancement du 29/12/2026). À relire si le script est relancé.
 
 Tous les modèles sont des XGBoost avec les hyperparamètres de la baseline, les mêmes morceaux et les mêmes 5 plis groupés par artiste. Un gain positif veut dire « mieux que la baseline ».
 
@@ -8,23 +8,19 @@ Tous les modèles sont des XGBoost avec les hyperparamètres de la baseline, les
 
 **Oui, et le gain est stable.**
 
-| Mesure | Baseline (A) | + 10 variables (B) | Gain | Plis améliorés |
+| Mesure | Baseline (A) | + 10 variables (B) | Gain | Plis gagnés |
 |---|---:|---:|---:|---:|
 | RMSE en CV | 0,1326 | **0,1250** | 0,0076 (−5,7 %) | 5 / 5 |
 | MAE en CV | 0,1051 | **0,0991** | 0,0060 (−5,7 %) | 5 / 5 |
 | R² en CV | 0,401 | **0,467** | +0,067 | 5 / 5 |
-| RMSE sur le test | 0,1369 | **0,1256** | 0,0113 (−8,3 %) | – |
-| MAE sur le test | 0,1085 | **0,1007** | 0,0078 (−7,2 %) | – |
-| R² sur le test | 0,365 | **0,465** | +0,101 | – |
 
-- **Stabilité** : le gain de RMSE va de 0,0051 à 0,0106 selon le pli, avec un écart-type de 0,0020. Il est donc toujours nettement positif.
-- **Le test confirme la CV** : le gain y est même plus grand, sur des artistes jamais vus.
+**Stabilité** : le gain de RMSE va de 0,0051 à 0,0106 selon le pli, avec un écart-type de 0,0020. Il est donc toujours nettement positif.
 
 ## 2. Classement des variables
 
 Chaque variable est ajoutée seule à la baseline. Le classement se fait sur le gain moyen de RMSE en CV. La dernière colonne compare ce gain à celui de `is_instrumental` seule (voir la partie 4).
 
-| Rang | Variable | Gain de RMSE | Plis améliorés | Lecture | Écart avec `is_instrumental` (plis où elle fait mieux) |
+| Rang | Variable | Gain de RMSE | Plis gagnés | Lecture | Écart avec `is_instrumental` (plis où elle fait mieux) |
 |---:|---|---:|---:|---|---:|
 | 1 | `words_per_minute` | **0,00691** | 5 / 5 | stable | +0,00521 (5 / 5) |
 | 2 | `n_words` | **0,00680** | 5 / 5 | stable | +0,00510 (5 / 5) |
@@ -38,7 +34,7 @@ Chaque variable est ajoutée seule à la baseline. Le classement se fait sur le 
 | 10 | `sentiment_compound` | 0,00137 | 5 / 5 | stable | −0,00032 (1 / 5) |
 
 - **Le volume de paroles domine.** `words_per_minute` apporte à elle seule 91 % du gain des 10 variables. Les 9 autres n'ajoutent ensemble que 0,0007 de plus, et sur 3 plis seulement.
-- **`words_per_minute` et `n_words` sont presque à égalité** : 0,0001 d'écart en CV, et 0,0098 de gain chacune sur le test. L'ordre entre les deux ne veut donc rien dire.
+- **`words_per_minute` et `n_words` sont presque à égalité** : 0,0001 d'écart. L'ordre entre les deux ne veut donc rien dire.
 - **Les rangs 5 à 9 se tiennent en 0,0004**, moins que la variation d'un pli à l'autre. Il ne faut pas interpréter leur ordre.
 - **« Stable » ne veut pas dire « utile par son contenu »** : les 10 variables sont stables, mais la plupart ne font pas nettement mieux que `is_instrumental`.
 
@@ -66,4 +62,4 @@ Les instrumentaux forment 11,3 % du train (2 377 morceaux sur 21 055). Leurs mé
 
 ## 6. Conclusion pour le travail
 
-Nous avons mesuré l'apport de dix variables tirées des paroles à un modèle XGBoost fondé sur la durée, le caractère explicite et le genre, à hyperparamètres et découpage identiques. En validation croisée groupée par artiste, leur ajout réduit la RMSE de 0,1326 à 0,1250, soit 5,7 %, et porte le R² de 0,401 à 0,467. Ce gain apparaît sur les cinq plis et se confirme sur le test, où le R² passe de 0,365 à 0,465. L'essentiel provient du volume de paroles : ajouté seul, le nombre de mots par minute procure 91 % du gain total. Les autres variables améliorent aussi la baseline, mais sept d'entre elles ne font pas nettement mieux qu'un simple indicateur signalant les morceaux instrumentaux. Leur gain ne peut donc pas être attribué au contenu des paroles, en particulier pour le sentiment. Ces résultats traduisent une amélioration prédictive et non un effet causal. Ils restent liés à des hyperparamètres réglés pour la baseline et à cinq plis seulement.
+Nous avons mesuré l'apport de dix variables tirées des paroles à un modèle XGBoost fondé sur la durée, le caractère explicite et le genre, à hyperparamètres et découpage identiques. En validation croisée groupée par artiste, leur ajout réduit la RMSE de 0,1326 à 0,1250, soit 5,7 %, et porte le R² de 0,401 à 0,467. Ce gain apparaît sur les cinq plis. L'essentiel provient du volume de paroles : ajouté seul, le nombre de mots par minute procure 91 % du gain total. Les autres variables améliorent aussi la baseline, mais sept d'entre elles ne font pas nettement mieux qu'un simple indicateur signalant les morceaux instrumentaux. Leur gain ne peut donc pas être attribué au contenu des paroles, en particulier pour le sentiment. Ces résultats traduisent une amélioration prédictive et non un effet causal. Ils restent liés à des hyperparamètres réglés pour la baseline et à cinq plis seulement.

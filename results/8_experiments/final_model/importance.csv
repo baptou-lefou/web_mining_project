@@ -1,16 +1,16 @@
 variable,source,importance (%)
-DeepWalk (25 colonnes),Graphe,53.78678
-Doc2Vec (6 colonnes),Paroles,16.06359
-Débit (mots par minute),Paroles,12.011445
-Genre Spotify,Baseline,7.5763865
-Durée,Baseline,2.210475
-Part de lignes répétées,Paroles,1.668042
-Début du chant,Paroles,1.3396604
-Diversité lexicale,Paroles,1.310811
-Part du morceau chantée,Paroles,1.0466577
-Nombre de mots,Paroles,0.84011203
-Sentiment positif,Paroles,0.77892894
-Sentiment négatif,Paroles,0.76587784
-Sentiment global,Paroles,0.5919477
-Contenu explicite,Baseline,0.009299051
+DeepWalk (6 colonnes),Graphe,46.203663
+Doc2Vec (6 colonnes),Paroles,19.400688
+Débit (mots par minute),Paroles,12.467809
+Genre Spotify,Baseline,9.987424
+Durée,Baseline,2.8890343
+Début du chant,Paroles,1.5238503
+Part de lignes répétées,Paroles,1.4648844
+Part du morceau chantée,Paroles,1.3043119
+Diversité lexicale,Paroles,1.2508075
+Nombre de mots,Paroles,0.9810666
+Sentiment négatif,Paroles,0.9294604
+Sentiment positif,Paroles,0.90796405
+Sentiment global,Paroles,0.66783226
+Contenu explicite,Baseline,0.0212085
 Instrumental,Paroles,0.0

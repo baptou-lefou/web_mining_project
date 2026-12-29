@@ -9,8 +9,9 @@ Besoins :
 Le principe : un texte peut devenir des colonnes de plusieurs façons, plus ou moins nombreuses.
   1. On essaie plusieurs versions de chaque texte (VERSIONS), sur les 5 plis seulement ;
   2. on garde la meilleure : la plus petite RMSE de validation croisée avec les 10 variables, car c'est le
-     modèle final. Le test ne sert jamais à choisir ;
-  3. on compare les meilleures versions entre elles, sur les 5 plis puis sur le test : c'est le résumé.
+     modèle final ;
+  3. on compare les meilleures versions entre elles, sur les mêmes 5 plis : c'est le résumé.
+Le test ne sert pas ici : il est réservé à la baseline et au modèle final.
 Chaque texte est ajouté à la baseline, puis à la baseline + les 10 variables, et comparé au même modèle sans
 texte : l'écart vient donc du texte, et de rien d'autre.
 
@@ -23,7 +24,7 @@ texte : l'écart vient donc du texte, et de rien d'autre.
   6. build_table() : les deux tableaux de résultats.
 
 Protocole : celui de baseline.py. XGBoost avec les hyperparamètres de la baseline (aucune recherche),
-mêmes morceaux, même test, mêmes 5 plis groupés par artiste.
+mêmes morceaux d'entraînement, mêmes 5 plis groupés par artiste.
 
 Pas de fuite : tout ce qui apprend sur les chansons (TF-IDF, SVD, Doc2Vec, PCA) est réappris à chaque fois,
 sur les morceaux d'entraînement seulement. Les vecteurs de BERT, eux, peuvent être relus :
@@ -32,9 +33,9 @@ sur les morceaux d'entraînement seulement. Les vecteurs de BERT, eux, peuvent �
     cross-fitting (voir p6_text_mining/lyrics_bert_finetuned.py).
 
 Sorties dans results/8_experiments/baseline_vs_texts/ :
-  fold_scores.csv   les scores de chaque modèle sur chaque pli, puis sur le test pour ceux du résumé
-  versions.csv      toutes les versions essayées, en validation croisée (+ image)
-  summary.csv       le résumé : la meilleure version de chaque texte, avec le test (+ image)
+  fold_scores.csv   les scores de chaque modèle sur chaque pli
+  versions.csv      toutes les versions essayées (+ image)
+  summary.csv       le résumé : la meilleure version de chaque texte (+ image)
   figures/          le résumé (texts_rmse), l'évolution de chaque texte (tfidf_sizes, doc2vec_sizes,
                     bert_lyrics, bert_biography) et les composantes de la PCA (pca_components)
 interpretation.md (même dossier) est écrit à la main à partir de ces tableaux : à relire si on relance.
@@ -228,8 +229,7 @@ def evaluate(scores, text, sources, pairs):
 
 def cv_rmse(scores, texts):
     """La RMSE moyenne des 5 plis : une ligne par texte, une colonne par modèle."""
-    folds = scores[scores["fold"] != "test"]
-    table = folds.pivot_table(index="text", columns="model", values="rmse")
+    table = scores.pivot_table(index="text", columns="model", values="rmse")
     return table.loc[[text for text in texts if text in table.index]]   # les textes déjà mesurés, dans l'ordre
 
 
@@ -265,25 +265,20 @@ def choose_texts(scores):
     return best, texts
 
 
-def build_table(scores, texts, with_test):
-    """Une ligne par texte, sans puis avec les 10 variables. « plis » = sur combien des 5 plis l'erreur est plus
-    petite qu'avec le même modèle sans texte. with_test : ajoute le nombre de colonnes et les scores du test."""
+def build_table(scores, texts):
+    """Une ligne par texte, sans puis avec les 10 variables. « plis gagnés » = sur combien des 5 plis
+    l'erreur est plus petite qu'avec le même modèle sans texte."""
     table = pd.DataFrame(index=pd.Index(texts, name="texte ajouté"))
-    test = scores[scores["fold"] == "test"].set_index("text")
-    if with_test:
-        n_features = test.loc[test["model"] == "baseline", "n_features"]
-        table["colonnes"] = n_features - n_features["sans texte"]
+    # Le plus grand nombre des 5 plis : la PCA garde parfois une composante de plus ou de moins
+    n_features = scores[scores["model"] == "baseline"].groupby("text")["n_features"].max()
+    table["colonnes"] = (n_features - n_features["sans texte"]).astype(int)
 
     for model in MODELS:
-        folds = scores[(scores["model"] == model) & (scores["fold"] != "test")]
-        folds = folds.pivot(index="text", columns="fold", values="rmse").loc[list(texts)]
+        folds = scores[scores["model"] == model].pivot(index="text", columns="fold", values="rmse").loc[list(texts)]
         table[f"{model} : RMSE CV"] = folds.mean(axis=1)
         table[f"{model} : écart-type"] = folds.std(axis=1)   # de combien la RMSE change d'un pli à l'autre
-        table[f"{model} : plis"] = [f"{n} sur 5" for n in (folds < folds.loc["sans texte"]).sum(axis=1)]
-        table.loc["sans texte", f"{model} : plis"] = "–"   # rien à comparer : c'est la référence
-        if with_test:
-            table[f"{model} : RMSE test"] = test.loc[test["model"] == model, "rmse"]
-            table[f"{model} : R² test"] = test.loc[test["model"] == model, "r2"]
+        table[f"{model} : plis gagnés"] = [f"{n} sur 5" for n in (folds < folds.loc["sans texte"]).sum(axis=1)]
+        table.loc["sans texte", f"{model} : plis gagnés"] = "–"   # rien à comparer : c'est la référence
     return table.reset_index()
 
 
@@ -314,26 +309,25 @@ if __name__ == "__main__":
     print_part(PART_TITLE)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     df = load_texts()
-    pairs = dict(zip(FOLDS, make_pairs(df)))   # nom du pli -> (morceaux d'entraînement, morceaux évalués)
-    folds = {fold: pair for fold, pair in pairs.items() if fold != "test"}
+    folds = dict(zip(FOLDS, make_pairs(df)[:5]))   # nom du pli -> (morceaux d'entraînement, morceaux évalués)
     scores = (pd.read_csv(SCORES_PATH, dtype={"fold": str}) if SCORES_PATH.exists()
               else pd.DataFrame(columns=["text", "model", "fold"]))
 
-    print_section("Les versions de chaque texte (validation croisée)")
+    print_section("Les versions de chaque texte")
     scores = evaluate(scores, "sans texte", [], folds)
     scores = evaluate_versions(scores, folds)
     scores = evaluate(scores, PV_DM, [("doc2vec_dm", 6)], folds)
 
-    print_section("La meilleure version de chaque texte (validation croisée et test)")
+    print_section("La meilleure version de chaque texte")
     best, texts = choose_texts(scores)
     for text, sources in texts.items():
-        scores = evaluate(scores, text, sources, pairs)
+        scores = evaluate(scores, text, sources, folds)
 
     print_section("Résultats")
     measured = [text for versions in VERSIONS.values() for text in cv_rmse(scores, versions).index]
-    save_table(build_table(scores, ["sans texte"] + measured + [PV_DM], with_test=False),
+    save_table(build_table(scores, ["sans texte"] + measured + [PV_DM]),
                "Toutes les versions essayées (RMSE : plus bas = mieux)", OUT_DIR, "versions", decimals=4)
-    summary = build_table(scores, list(texts), with_test=True)
+    summary = build_table(scores, list(texts))
     save_table(summary, "Ce que chaque texte apporte, dans sa meilleure version (RMSE : plus bas = mieux)", OUT_DIR,
                "summary", decimals=4, row_height=1.8)
     make_figures(df, scores, summary, best)

@@ -2,7 +2,7 @@
 Ce fichier ne se lance pas seul.
 
   1. load_table() : lit la table commune, avec les 10 variables des paroles ;
-  2. make_pairs() : prépare les 5 plis du train, puis le test ;
+  2. make_pairs() : prépare les 5 plis du train, puis le test, réservé au modèle final ;
   3. train_and_predict() : entraîne XGBoost, puis prédit des morceaux qu'il n'a jamais vus ;
   4. fit_and_score() : fait la même chose, et mesure les erreurs.
 """
@@ -16,7 +16,7 @@ from outils import config
 from outils.files import check_file
 from outils.models import xgboost
 
-FOLDS = ["1", "2", "3", "4", "5", "test"]   # le nom des 6 couples de make_pairs(), dans le même ordre
+FOLDS = ["1", "2", "3", "4", "5"]   # le nom des 5 plis, dans l'ordre de make_pairs()
 
 
 def load_table():
@@ -29,14 +29,16 @@ def load_table():
 
 
 def make_pairs(df):
-    """Les 6 couples (morceaux d'entraînement, morceaux évalués) : les 5 plis du train, puis le test."""
+    """Les 6 couples (morceaux d'entraînement, morceaux évalués) : les 5 plis du train, puis le test.
+
+    Pour comparer des modèles, on ne prend que les 5 plis : make_pairs(df)[:5]. Le test ne sert qu'au modèle final."""
     train, test = df[df["split"] == "train"], df[df["split"] == "test"]
 
     # Les mêmes plis que baseline.py, groupés par artiste
     folds = GroupKFold(n_splits=config.CV_FOLDS, shuffle=True, random_state=config.RANDOM_STATE)
     pairs = [(train.iloc[fit_rows], train.iloc[valid_rows])
              for fit_rows, valid_rows in folds.split(train, groups=train[config.GROUP_COLUMN])]
-    # Mesure finale : on réapprend sur tout le train, et le test ne sert qu'une fois
+    # Le dernier couple : on réapprend sur tout le train, puis on prédit le test
     return pairs + [(train, test)]
 
 

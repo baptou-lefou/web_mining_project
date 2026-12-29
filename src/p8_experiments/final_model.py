@@ -3,7 +3,7 @@
 Lancement : uv run python src/p8_experiments/final_model.py   (environ 3 min)
 
 Le meilleur modèle a été choisi en validation croisée par les scripts précédents : la baseline, les 10 variables
-des paroles, Doc2Vec (6 colonnes) et DeepWalk (25 colonnes). Ici, rien n'est choisi : on l'entraîne sur tout le
+des paroles, Doc2Vec (6 colonnes) et DeepWalk (6 colonnes). Ici, rien n'est choisi : on l'entraîne sur tout le
 train, puis on prédit la danceability des chansons du test. La baseline est ajoutée pour comparer.
 
 Le script regarde aussi quelles variables comptent le plus. C'est XGBoost qui le calcule : à chaque question posée
@@ -34,7 +34,7 @@ from p8_experiments.baseline_vs_texts import add_doc2vec  # noqa: E402
 
 PART_TITLE = "PARTIE 8 : MODÈLE FINAL"
 OUT_DIR = config.EXPERIMENTS_DIR / "final_model"
-DEEPWALK = "DeepWalk (25 colonnes)"   # la taille choisie par baseline_vs_graph.py
+DEEPWALK = "DeepWalk (6 colonnes)"   # la taille choisie par baseline_vs_graph.py
 
 LEVELS = [0, 0.3, 0.5, 0.7, 1]   # niveaux de danceability : jusqu'à 0,3, de 0,3 à 0,5, de 0,5 à 0,7, plus de 0,7
 
@@ -55,7 +55,7 @@ VARIABLES = {
     "Part du morceau chantée": ("Paroles", "vocal_coverage"),
     "Instrumental": ("Paroles", "is_instrumental"),
     "Doc2Vec (6 colonnes)": ("Paroles", "doc2vec"),
-    "DeepWalk (25 colonnes)": ("Graphe", "deepwalk25"),
+    "DeepWalk (6 colonnes)": ("Graphe", "deepwalk6_"),
 }
 
 

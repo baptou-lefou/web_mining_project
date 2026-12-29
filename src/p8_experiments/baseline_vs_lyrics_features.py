@@ -11,19 +11,18 @@ Modèles comparés, tous avec XGBoost et les hyperparamètres de la baseline (au
   B : la baseline + les 10 variables des paroles
   C : la baseline + une seule variable, pour chacune des 10
 
-Protocole : celui de baseline.py. Mêmes morceaux, même découpage train / test, mêmes 5 plis
-groupés par artiste. Un gain est toujours calculé par rapport à A, sur le même pli.
+Protocole : celui de baseline.py. Mêmes morceaux d'entraînement, mêmes 5 plis groupés par artiste. Un gain est toujours calculé par rapport à A, sur le même pli.
 Un gain positif veut dire « mieux », pour les trois mesures (R², MAE, RMSE).
-Le classement des variables se fait sur la validation croisée, jamais sur le test.
+Tout se mesure en validation croisée. Le test est réservé à la baseline et au modèle final.
 
 Étapes :
-  1. evaluate_models() : mesure les 12 modèles sur les 5 plis, puis sur le test ;
+  1. evaluate_models() : mesure les 12 modèles sur les 5 plis ;
   2. add_gains() : compare chaque modèle à la baseline, pli par pli ;
   3. build_performances() : résume chaque modèle en une ligne ;
   4. rank_features() : classe les 10 variables.
 
 Sorties dans results/8_experiments/baseline_vs_lyrics_features/ :
-  performances.csv     une ligne par modèle : CV, test, gains
+  performances.csv     une ligne par modèle : scores, gains et nombre de plis gagnés
   ranking.csv          les 10 variables classées sur leur gain moyen de RMSE en CV
   fold_scores.csv      les scores et les gains de chaque modèle sur chaque pli
   figures/             comparaison des modèles, classement des gains
@@ -56,12 +55,12 @@ MIN_FOLDS_IMPROVED = 4   # « stable » : gain moyen positif et au moins 4 plis 
 
 # --- Évaluation ----------------------------------------------------------------
 def evaluate_models(df):
-    """Mesure les 12 modèles sur les 5 plis, puis sur le test. Une ligne par modèle et par pli."""
-    pairs = make_pairs(df)
+    """Mesure les 12 modèles sur les 5 plis. Une ligne par modèle et par pli."""
+    folds = make_pairs(df)[:5]   # sans le test
     rows = []
     for model, features in MODELS.items():
-        # 6 calculs à la fois : un par pli, puis un pour le test
-        results = Parallel(n_jobs=6)(delayed(fit_and_score)(*pair, features) for pair in pairs)
+        # 5 calculs à la fois : un par pli
+        results = Parallel(n_jobs=5)(delayed(fit_and_score)(*pair, features) for pair in folds)
         for fold, scores in zip(FOLDS, results):
             rows.append({"model": model, "fold": fold, **scores})
         print(f"{model} : évalué", flush=True)
@@ -82,29 +81,24 @@ def add_gains(scores):
 
 
 def build_performances(scores):
-    """Une ligne par modèle : ses scores en validation croisée et sur le test, et ses gains."""
+    """Une ligne par modèle : ses scores en validation croisée, et ses gains."""
     rows = []
     for model in MODELS:
-        model_scores = scores[scores["model"] == model]
-        folds = model_scores[model_scores["fold"] != "test"]
-        test = model_scores[model_scores["fold"] == "test"].iloc[0]
-
-        row = {"model": model, "n_features": test["n_features"]}
+        folds = scores[scores["model"] == model]
+        row = {"model": model, "n_features": folds["n_features"].iloc[0]}
         for metric in METRICS:
             row[f"cv_{metric}_mean"] = folds[metric].mean()
             row[f"cv_{metric}_std"] = folds[metric].std()
-            row[f"test_{metric}"] = test[metric]
             row[f"gain_cv_{metric}_mean"] = folds[f"gain_{metric}"].mean()
             row[f"gain_cv_{metric}_std"] = folds[f"gain_{metric}"].std()
             row[f"folds_improved_{metric}"] = (folds[f"gain_{metric}"] > 0).sum()
-            row[f"gain_test_{metric}"] = test[f"gain_{metric}"]
         rows.append(row)
     return pd.DataFrame(rows)
 
 
 # --- Classement ----------------------------------------------------------------
 def rank_features(fold_scores, performances):
-    """Les 10 variables, classées sur leur gain moyen de RMSE en CV (jamais sur le test).
+    """Les 10 variables, classées sur leur gain moyen de RMSE en CV.
     Chaque gain est aussi comparé à celui d'is_instrumental seule : les métriques valent 0
     ou NaN pour un instrumental, donc elles révèlent en partie cette information."""
     gains = fold_scores.pivot(index="fold", columns="model", values="gain_rmse")
@@ -123,7 +117,6 @@ def rank_features(fold_scores, performances):
             "status": "stable" if stable else "non concluant",
             "gain_cv_mae_mean": scores["gain_cv_mae_mean"],
             "gain_cv_r2_mean": scores["gain_cv_r2_mean"],
-            "gain_test_rmse": scores["gain_test_rmse"],  # pour information : ne sert pas au classement
             "gain_vs_is_instrumental": difference.mean(),
             "folds_better_than_is_instrumental": int((difference > 0).sum()),
         })
@@ -141,7 +134,7 @@ if __name__ == "__main__":
     print_section("Évaluation des 12 modèles")
     scores = add_gains(evaluate_models(df))
     performances = build_performances(scores)
-    fold_scores = scores[scores["fold"] != "test"].drop(columns="n_features")
+    fold_scores = scores.drop(columns="n_features")
     ranking = rank_features(fold_scores, performances)
 
     print_section("Résultats")
@@ -153,8 +146,8 @@ if __name__ == "__main__":
     viz.plot_feature_gains(ranking, fold_scores, OUT_DIR / "figures")
 
     shown = performances.set_index("model")
-    print_table(shown[["cv_rmse_mean", "cv_mae_mean", "cv_r2_mean", "test_rmse", "test_mae", "test_r2"]],
-                "Performances (CV sur le train, puis test)", decimals=4)
+    print_table(shown[["cv_rmse_mean", "cv_mae_mean", "cv_r2_mean", "folds_improved_rmse"]],
+                "Performances en validation croisée", decimals=4)
     print_table(ranking.set_index("rank")[["feature", "gain_cv_rmse_mean", "folds_improved", "status", "gain_vs_is_instrumental"]],
                 "Classement des 10 variables (gain moyen de RMSE en CV)", decimals=5)
 
