@@ -34,7 +34,7 @@ Sorties :
   - data/6_text_mining/lyrics_bert_finetuned.parquet : track_id, bert (numéro du BERT qui a prédit
     la chanson) et bert_finetuned (sa prédiction, vide pour un instrumental).
     Les BERT déjà présents dans ce fichier ne sont pas refaits (le supprimer pour tout refaire).
-  - data/6_text_mining/bert_finetuned_model/ : le BERT 6 (ignoré par Git : trop gros)
+  - data/6_text_mining/bert_finetuned_model/ : le BERT 6 (environ 600 Mo)
   - results/6_text_mining/lyrics/
       bert_finetuned_scores.csv  erreur des BERT 1 à 5 sur les chansons qu'ils ont prédites (+ image)
       bert_finetuned_curves.csv  erreur à chaque passage sur les chansons d'entraînement (+ figure)
@@ -236,7 +236,7 @@ if __name__ == "__main__":
     config.TEXT_MINING_DIR.mkdir(parents=True, exist_ok=True)
     if not torch.cuda.is_available() and not config.LYRICS_BERT_FINETUNED_PATH.exists():
         raise RuntimeError("Il faut une carte graphique NVIDIA pour entraîner BERT. "
-                           "Sinon, récupère data/6_text_mining/lyrics_bert_finetuned.parquet sur GitHub.")
+                           "Sinon, installe les données fournies (data.zip, voir data/README.md).")
 
     tokenizer = AutoTokenizer.from_pretrained(config.BERT_MODEL)
     predictions, scores, curves = finetune_all(load_songs(tokenizer), tokenizer)

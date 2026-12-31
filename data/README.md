@@ -1,5 +1,13 @@
 # Les données
 
+Les données ne sont pas suivies par Git. Elles se téléchargent dans la Release du projet : **[data.zip](https://github.com/baptou-lefou/web_mining_project/releases/latest/download/data.zip)** (1,1 Go). Pour les installer, placer `data.zip` à la racine du projet, puis lancer :
+
+```bash
+uv run python -m zipfile -e data.zip data
+```
+
+Le fichier contient tout le dossier `data/`. Les pages Wikipédia entières et le BERT fine-tuné en prennent la plus grande partie, mais ne servent pas à relancer les autres étapes.
+
 Chaque dossier est produit par les scripts de `src/` qui portent le même numéro.
 
 | Dossier | Contenu | Détail |
@@ -25,7 +33,7 @@ Chaque dossier est produit par les scripts de `src/` qui portent le même numér
 | **CSV** | Les tables qu'on veut ouvrir et lire | `clean_dataset_spotify.csv`, `common_dataset.csv`, `artists_wikipedia.csv`, `lyrics_features.csv` |
 | **Parquet** | Les textes longs et les vecteurs | `lyrics_clean.parquet`, `lyrics_tfidf.parquet`, `lyrics_doc2vec.parquet`, `lyrics_bert.parquet` |
 
-- **Le CSV est lisible par tout le monde** : il s'ouvre dans VS Code, Excel ou GitHub, sans écrire de code. Pour une petite table, Parquet ne ferait presque rien gagner.
-- **Parquet compresse les données** : c'est utile pour les paroles et les vecteurs, car GitHub refuse les fichiers de plus de 100 Mo.
+- **Le CSV est lisible par tout le monde** : il s'ouvre dans VS Code ou Excel, sans écrire de code. Pour une petite table, Parquet ne ferait presque rien gagner.
+- **Parquet compresse les données** : les paroles collectées prennent 98 Mo, au lieu de 195 Mo en CSV.
 - **Parquet garde les textes vides** : dans un CSV, un texte vide est relu comme une valeur manquante. Or nos scripts reconnaissent un instrumental à son texte vide : avec un CSV, ils le prendraient pour une chanson.
 - **On ne perd rien en lisibilité** : des paroles sur plusieurs lignes, ou 1 000 colonnes de nombres, ne se lisent pas à l'œil dans un CSV.

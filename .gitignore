@@ -3,12 +3,10 @@ __pycache__/
 .venv/
 .ipynb_checkpoints/
 
-# Données 
-# Fichiers refusés par GitHub (maximum 100 Mo)
-# Pages Wikipédia complètes (plusieurs centaines de Mo) : gardées seulement sur le PC
-data/3_scraped/wikipedia/html/
-# BERT fine-tuné (environ 600 Mo) : gardé seulement sur le PC qui l'a entraîné
-data/6_text_mining/bert_finetuned_model/
+# Données : elles restent sur le PC et sont partagées dans la Release GitHub (data.zip), pas dans le dépôt
+data/*
+!data/README.md
+data.zip
 
 # Rapport : les fichiers LaTeX restent sur le PC, seul le PDF (à la racine du projet) est sur GitHub
 rapport/

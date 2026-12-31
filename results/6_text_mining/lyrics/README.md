@@ -348,7 +348,7 @@ C'est comme un élève qui révise avec les corrigés : sa note sur ces exercice
 
 **Le vocabulaire** : donner les prédictions d'un modèle à un autre modèle s'appelle le *stacking*. Le *cross-fitting* est la façon de calculer ces prédictions sans tricher. [Chernozhukov et al. (2016)](https://arxiv.org/abs/1608.00060) appellent ainsi le découpage en plis qu'ils utilisent pour éviter le surapprentissage.
 
-**À la fin, il reste un seul modèle : le BERT 6**, enregistré dans `data/6_text_mining/bert_finetuned_model/`. Il est trop gros pour GitHub (environ 600 Mo), donc il reste sur le PC qui l'a entraîné. Les cinq autres ne servent qu'à préparer la colonne, et ne sont pas gardés.
+**À la fin, il reste un seul modèle : le BERT 6**, enregistré dans `data/6_text_mining/bert_finetuned_model/`. Il pèse environ 600 Mo et il est fourni dans `data.zip`. Les cinq autres ne servent qu'à préparer la colonne, et ne sont pas gardés.
 
 ### Pourquoi donner un score à XGBoost, et pas le nouveau vecteur ?
 

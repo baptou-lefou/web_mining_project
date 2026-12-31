@@ -107,6 +107,7 @@ Une colonne de DeepWalk n'a pas de sens toute seule : c'est l'ensemble du vecteu
 
 - **Le graphe est peu dense** : seulement 0,72 % des liens possibles existent.
 - **Quelques artistes ont beaucoup de liens** : 170 en ont au moins 100, alors que la moitié des artistes en a 23 ou moins.
+- **Le graphe est connexe** : une seule composante, donc un chemin existe entre tous les artistes.
 - **Les artistes sont proches les uns des autres** : 2,9 liens en moyenne entre deux artistes, et 7 au maximum.
 - **Les groupes sont bien séparés** : la modularité vaut 0,648. Elle serait proche de 0 si les liens étaient placés au hasard.
 

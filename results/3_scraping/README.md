@@ -227,7 +227,7 @@ Il y a un peu plus de noms que de pages : deux noms de Spotify peuvent mener au 
 | Fichier | Contenu |
 |---|---|
 | `page_titles.csv` | Pour chaque artiste : son numéro Wikidata et le titre de sa page (vide s'il n'a pas de page en anglais) |
-| `html/` | Les pages entières, compressées, une par artiste (278 Mo). Pas sur GitHub, car trop lourd |
+| `html/` | Les pages entières, compressées, une par artiste (278 Mo) |
 | `artists_wikipedia.csv` | Une ligne par artiste qui a une page : `main_artist`, `artist_mbid`, `wikidata_id`, `page_title`, `wikipedia_url`, et les colonnes du tableau ci-dessus. Une liste est séparée par `\|` |
 
 ### Les fonctions, une par une
@@ -292,4 +292,4 @@ Il suffit de relancer la même commande : ce qui est déjà enregistré est saut
 - **Aucune donnée sur les utilisateurs** : on garde seulement des nombres d'écoutes et d'auditeurs.
 - **Une valeur absente reste vide** : rien n'est inventé.
 - Le titre, l'artiste et la durée Spotify ne sont pas répétés partout : on les retrouve dans la table nettoyée avec `track_id`.
-- Les données sont dans `data/3_scraped/`, partagé sur Git, sauf `wikipedia/html/` (trop lourd).
+- Les données sont dans `data/3_scraped/`, fourni dans `data.zip` (voir le [README des données](../../data/README.md)).

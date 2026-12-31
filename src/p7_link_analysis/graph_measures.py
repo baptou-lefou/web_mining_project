@@ -58,6 +58,7 @@ def describe_graph(graph, measures, modularity, songs):
         "Chansons de ces artistes sans lien": len(without_links),
         "Liens": graph.number_of_edges(),
         "Densité (part des liens possibles)": nx.density(graph),
+        "Composantes connexes": nx.number_connected_components(graph),   # 1 = un chemin existe entre tous les artistes
         "Degree (médiane)": int(measures["degree"].median()),
         "Degree (maximum)": measures["degree"].max(),
         "Artistes avec au moins 100 liens": (measures["degree"] >= 100).sum(),

@@ -105,7 +105,7 @@ L'analyse porte sur les chansons présentes dans toutes les sources :
 | Artiste identifié dans ListenBrainz | 31 644 |
 | Page Wikipédia de l'artiste : **le jeu commun** | **26 319** |
 
-Les données sont déjà dans le dépôt : [liste des fichiers](data/README.md). Seules les pages Wikipédia entières n'y sont pas (278 Mo, trop lourd pour GitHub).
+Les données ne sont pas dans le dépôt, mais dans un seul fichier à télécharger : **[data.zip](https://github.com/baptou-lefou/web_mining_project/releases/latest/download/data.zip)** (1,1 Go). Son contenu est décrit dans le [README des données](data/README.md).
 
 ---
 
@@ -152,6 +152,14 @@ cd web_mining_project
 uv sync
 ```
 
+Télécharger ensuite les données, **[data.zip](https://github.com/baptou-lefou/web_mining_project/releases/latest/download/data.zip)** (1,1 Go), les placer à la racine du projet, puis les décompresser dans `data/` :
+
+```bash
+uv run python -m zipfile -e data.zip data
+```
+
+Le dossier `data/` doit alors contenir `1_raw/`, `2_clean/`, `3_scraped/`, etc.
+
 ### Tout relancer
 
 ```bash
@@ -159,7 +167,7 @@ uv run python src/main.py          # toutes les étapes, sauf les collectes : en
 uv run python src/main.py clean    # une seule étape
 ```
 
-Trois calculs longs ne sont pas refaits, car leurs résultats sont dans le dépôt : les vecteurs de BERT, son fine-tuning (environ 2 h sur une carte graphique de 6 Go) et les scores des textes (environ 40 min).
+Trois calculs longs ne sont pas refaits, car leurs résultats sont fournis : les vecteurs de BERT, son fine-tuning (environ 2 h sur une carte graphique de 6 Go) et les scores des textes (environ 40 min).
 
 <details>
 <summary>Refaire aussi ces trois calculs</summary>
@@ -173,7 +181,7 @@ Supprimer d'abord ces fichiers, puis relancer `src/main.py` :
 <details>
 <summary>Refaire les collectes sur le web (environ 22 h)</summary>
 
-Ce n'est pas nécessaire : les fichiers collectés sont déjà dans le dépôt. Sinon, copier `api_keys.example.txt` sous le nom `api_keys.txt`, le remplir, puis lancer dans cet ordre :
+Ce n'est pas nécessaire : les fichiers collectés sont déjà dans `data.zip`. Sinon, copier `api_keys.example.txt` sous le nom `api_keys.txt`, le remplir, puis lancer dans cet ordre :
 
 ```bash
 uv run python src/main.py lrclib          # 13 à 14 h
@@ -232,7 +240,7 @@ web_mining_project/
 │   ├── p8_experiments/         # baseline, comparaisons et modèle final
 │   └── outils/                 # fonctions communes : configuration, évaluation, figures…
 │
-├── data/                       # données de chaque partie
+├── data/                       # données de chaque partie, à installer avec data.zip
 ├── results/                    # tableaux, figures et explications de chaque partie
 ├── gephi/                      # nœuds, liens, projets et images du graphe
 │

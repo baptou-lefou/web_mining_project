@@ -57,7 +57,7 @@ LYRICS_TFIDF_PATH = TEXT_MINING_DATA_DIR / "lyrics_tfidf.parquet"    # track_id 
 LYRICS_DOC2VEC_PATH = TEXT_MINING_DATA_DIR / "lyrics_doc2vec.parquet"  # track_id + un vecteur Doc2Vec par morceau
 LYRICS_BERT_PATH = TEXT_MINING_DATA_DIR / "lyrics_bert.parquet"  # track_id + un vecteur BERT par morceau
 LYRICS_BERT_FINETUNED_PATH = TEXT_MINING_DATA_DIR / "lyrics_bert_finetuned.parquet"  # track_id + la danceability devinée par BERT fine-tuné
-BERT_FINETUNED_DIR = TEXT_MINING_DATA_DIR / "bert_finetuned_model"  # le BERT fine-tuné final (ignoré par Git : trop gros)
+BERT_FINETUNED_DIR = TEXT_MINING_DATA_DIR / "bert_finetuned_model"  # le BERT fine-tuné final (environ 600 Mo)
 BIOGRAPHIES_BERT_PATH = TEXT_MINING_DATA_DIR / "biographies_bert.parquet"  # main_artist + un vecteur BERT par biographie
 
 LINK_ANALYSIS_DATA_DIR = DATA_DIR / "7_link_analysis"   # le graphe et ce qu'on en tire (par src/p7_link_analysis/)
