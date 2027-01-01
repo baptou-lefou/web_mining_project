@@ -36,7 +36,6 @@ STEPS = {
 }
 
 # Collectes sur le web : plusieurs heures, donc seulement si on les demande par leur nom
-
 COLLECTS = {
     "lrclib": "p3_scraping/lrclib.py",
     "listenbrainz": "p3_scraping/listenbrainz.py",

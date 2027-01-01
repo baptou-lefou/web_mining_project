@@ -16,6 +16,7 @@ décrire les groupes, et seulement sur le train.
 Sorties : data/7_link_analysis/artist_measures.csv (une ligne par artiste, pour XGBoost),
           results/7_link_analysis/ (graph_summary, top_artists et communities),
           gephi/nodes.csv (une colonne Community en plus)
+          
 """
 import sys
 from pathlib import Path
@@ -39,7 +40,7 @@ def compute_measures(graph):
         "clustering": nx.clustering(graph),                # ses voisins sont-ils aussi reliés entre eux ?
     })
 
-    # Communautés (méthode de Louvain) : des groupes d'artistes très reliés entre eux. Le n° 1 est le plus grand
+    #Communautés (méthode de Louvain) : des groupes d'artistes très reliés entre eux. Le n° 1 est le plus grand
     communities = nx.community.louvain_communities(graph, seed=config.RANDOM_STATE)
     for number, artists in enumerate(sorted(communities, key=len, reverse=True), start=1):
         measures.loc[list(artists), "community"] = number
@@ -112,7 +113,7 @@ def add_communities_to_gephi(measures):
     nodes.to_csv(config.GEPHI_DIR / "nodes.csv", index=False)
 
 
-# Appel par le fichier lui-même
+#Appel par le fichier lui-même
 if __name__ == "__main__":
     print_part("PARTIE 7 : MESURES DU GRAPHE")
     print_section("Les cinq mesures")
